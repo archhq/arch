@@ -6,7 +6,8 @@ plain code checks the rules. The architecture can be changed with a prompt, show
 browser and as Mermaid, and then migrated into code task by task, with a check after each task. It runs
 Claude Code, Codex or Cursor headlessly and collects results over an MCP server. pnpm + Turborepo monorepo,
 Node 24, TypeScript 6 (ESM, strict), Vitest, oxlint/oxfmt, Drizzle on `node:sqlite`. The provider, MCP and store
-code started as a copy of crit.
+code started as a copy of crit at commit 70e9346 (the adapters, process handling, the sqlite connection and
+settings writer); it has diverged since, so do not expect to merge from crit.
 
 ## Commands
 

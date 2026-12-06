@@ -1,0 +1,40 @@
+{
+  "name": "@arch/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Architecture as data: extract, check, visualize and migrate a codebase with the agent CLI you already use",
+  "keywords": [
+    "ai",
+    "architecture",
+    "claude-code",
+    "cli",
+    "codex",
+    "cursor",
+    "mcp"
+  ],
+  "license": "MIT",
+  "bin": {
+    "arch": "./dist/index.js"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "check-types": "tsc -p ."
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.8.1",
+    "citty": "^0.2.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@arch/mcp": "workspace:*",
+    "@arch/providers": "workspace:*",
+    "@arch/schema": "workspace:*",
+    "@arch/store": "workspace:*",
+    "@arch/testkit": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

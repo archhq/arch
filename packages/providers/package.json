@@ -1,0 +1,26 @@
+{
+  "name": "@arch/providers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check-types": "tsc -p ."
+  },
+  "dependencies": {
+    "@arch/mcp": "workspace:*",
+    "@arch/schema": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "cross-spawn": "7.0.6",
+    "tinyexec": "^1.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@arch/spec": "workspace:*",
+    "@arch/store": "workspace:*",
+    "@arch/testkit": "workspace:*",
+    "@types/cross-spawn": "^6.0.6"
+  }
+}

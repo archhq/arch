@@ -1,0 +1,149 @@
+import {
+  type ProviderProfile,
+  ProviderProfile as ProviderProfileSchema,
+  type ProviderProfileInput,
+  type ProvidersFile,
+  type Role,
+} from "@arch/schema";
+
+export class ProfileError extends Error {
+  override name = "ProfileError";
+}
+
+export const emptyProvidersFile = (): ProvidersFile => ({
+  default: null,
+  providers: [],
+  roles: {},
+});
+
+const find = (file: ProvidersFile, name: string) =>
+  file.providers.find((provider) => provider.name === name);
+
+function need(file: ProvidersFile, name: string): ProviderProfile {
+  const p = find(file, name);
+  if (!p) {
+    const names = file.providers.map((provider) => provider.name).join(", ") || "none";
+    throw new ProfileError(`arch: no provider named "${name}" (have: ${names})`);
+  }
+  return p;
+}
+
+export function addProfile(
+  file: ProvidersFile,
+  input: ProviderProfileInput,
+  opts: { makeDefault?: boolean } = {},
+): ProvidersFile {
+  const profile = ProviderProfileSchema.parse(input);
+  if (find(file, profile.name))
+    throw new ProfileError(`arch: a provider named "${profile.name}" already exists`);
+  const providers = [...file.providers, profile];
+  const def = opts.makeDefault || file.default === null ? profile.name : file.default;
+  return { ...file, providers, default: def };
+}
+
+export function updateProfile(
+  file: ProvidersFile,
+  name: string,
+  patch: Partial<ProviderProfileInput>,
+): ProvidersFile {
+  const current = need(file, name);
+  const next = ProviderProfileSchema.parse({ ...current, ...patch });
+  if (next.name !== name && find(file, next.name)) {
+    throw new ProfileError(`arch: a provider named "${next.name}" already exists`);
+  }
+  const rename = (n: string | null | undefined) => (n === name ? next.name : n);
+  const roles = Object.fromEntries(Object.entries(file.roles).map(([r, n]) => [r, rename(n)]));
+  return {
+    ...file,
+    providers: file.providers.map((provider) => (provider.name === name ? next : provider)),
+    default: rename(file.default) ?? null,
+    roles,
+  };
+}
+
+export function removeProfile(
+  file: ProvidersFile,
+  name: string,
+  newDefault?: string,
+): ProvidersFile {
+  need(file, name);
+  const providers = file.providers.filter((provider) => provider.name !== name);
+  let def = file.default;
+  if (file.default === name) {
+    if (providers.length === 0) def = null;
+    else if (!newDefault)
+      throw new ProfileError(`arch: ${name} is the default provider; choose a new default`);
+    else {
+      if (!providers.some((provider) => provider.name === newDefault))
+        need({ ...file, providers }, newDefault);
+      def = newDefault;
+    }
+  }
+  const roles = Object.fromEntries(Object.entries(file.roles).filter(([, n]) => n !== name));
+  return { ...file, providers, default: def, roles };
+}
+
+export function setDefault(file: ProvidersFile, name: string): ProvidersFile {
+  const p = need(file, name);
+  if (!p.enabled)
+    throw new ProfileError(`arch: ${name} is disabled; enable it before making it the default`);
+  return { ...file, default: name };
+}
+
+export function setRole(file: ProvidersFile, role: Role, name: string | null): ProvidersFile {
+  const roles = { ...file.roles };
+  if (name === null) delete roles[role];
+  else {
+    need(file, name);
+    roles[role] = name;
+  }
+  return { ...file, roles };
+}
+
+export const rolesOf = (file: ProvidersFile, name: string): Role[] =>
+  (Object.entries(file.roles) as [Role, string][]).filter(([, n]) => n === name).map(([r]) => r);
+
+export type ResolvedProvider = { profile: ProviderProfile; warnings: string[] };
+
+export function resolveProvider(
+  file: ProvidersFile,
+  opts: { name?: string; role?: Role; preferred?: string } = {},
+): ResolvedProvider {
+  const warnings: string[] = [];
+  const usable = (p: ProviderProfile | undefined, why: string): ProviderProfile | undefined => {
+    if (p && !p.enabled) {
+      warnings.push(`provider ${p.name} (${why}) is disabled; skipping it`);
+      return undefined;
+    }
+    return p;
+  };
+  if (opts.name) {
+    const p = need(file, opts.name);
+    if (!p.enabled)
+      throw new ProfileError(
+        `arch: provider ${p.name} is disabled (arch providers edit ${p.name})`,
+      );
+    return { profile: p, warnings };
+  }
+  if (opts.role) {
+    const n = file.roles[opts.role];
+    const p = n ? usable(find(file, n), `role ${opts.role}`) : undefined;
+    if (p) return { profile: p, warnings };
+  }
+  if (opts.preferred) {
+    const p = find(file, opts.preferred);
+    if (!p)
+      warnings.push(
+        `this project prefers provider "${opts.preferred}", but you have no profile with that name; using your default`,
+      );
+    else if (usable(p, "project preference")) return { profile: p, warnings };
+  }
+  const def = file.default ? usable(find(file, file.default), "default") : undefined;
+  if (def) return { profile: def, warnings };
+  const any = file.providers.find((provider) => provider.enabled);
+  if (any) {
+    warnings.push(`no usable default provider; using ${any.name}`);
+    return { profile: any, warnings };
+  }
+  throw new ProfileError("arch: no enabled providers. Run `arch providers add`.");
+}
