@@ -8,6 +8,31 @@ task by task.
 The tool is under construction. The design is in the specification:
 https://claude.ai/artifact/JXxAv6CHHnEuxzJEFyhEu4
 
+## Install
+
+Needs Node 24+, git and a logged-in agent CLI (`claude`, `codex` or `cursor-agent`). The repository is
+private, so your GitHub account needs access to `archhq/arch`.
+
+macOS / Linux:
+
+```sh
+git clone --depth 1 git@github.com:archhq/arch.git && bash arch/scripts/install.sh
+```
+
+Windows (PowerShell):
+
+```powershell
+git clone --depth 1 git@github.com:archhq/arch.git; powershell -NoProfile -ExecutionPolicy Bypass -File arch\scripts\install.ps1
+```
+
+Setup builds the CLI and installs the `arch` command into `~/.local/bin` (`%LOCALAPPDATA%\arch` on
+Windows), with no sudo and nothing published to npm. If it adds a folder to your `PATH`, open a new
+terminal. `ARCH_INSTALL_PREFIX`, `ARCH_INSTALL_REPO` and `ARCH_INSTALL_REF` change where it installs and
+what it fetches.
+
+Update from your checkout with `git pull --ff-only && pnpm install:cli`; your provider settings are kept.
+Uninstall with `npm uninstall --global --prefix "$HOME/.local" @arch/cli`.
+
 ## Development
 
 Requires Node 24 and pnpm 11.

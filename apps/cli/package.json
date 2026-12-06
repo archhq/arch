@@ -16,6 +16,9 @@
   "bin": {
     "arch": "./dist/index.js"
   },
+  "files": [
+    "dist"
+  ],
   "type": "module",
   "scripts": {
     "build": "tsdown",

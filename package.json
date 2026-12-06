@@ -12,7 +12,8 @@
     "lint": "oxlint",
     "fmt": "oxfmt --write",
     "fmt:check": "oxfmt --check",
-    "check": "oxlint && oxfmt --check"
+    "check": "oxlint && oxfmt --check",
+    "install:cli": "node scripts/install.ts"
   },
   "devDependencies": {
     "@arch/config": "workspace:*",
