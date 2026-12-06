@@ -1,0 +1,114 @@
+{
+  "title": "arch config (arch/arch.config.js)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "roles": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "scan",
+          "edit",
+          "plan",
+          "migrate",
+          "fix"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40,
+        "pattern": "^[a-z0-9][a-z0-9._-]*$"
+      }
+    },
+    "scan": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "include": {
+          "default": [
+            "**"
+          ],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "exclude": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "concurrency": {
+          "default": 4,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        }
+      },
+      "additionalProperties": false
+    },
+    "validate": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+          },
+          "run": {
+            "type": "string",
+            "minLength": 1
+          },
+          "timeoutSec": {
+            "default": 600,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600
+          }
+        },
+        "required": [
+          "id",
+          "run"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "migrate": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "maxAttempts": {
+          "default": 3,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "branchPrefix": {
+          "default": "arch/migrate-",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "unmapped": {
+      "default": "warn",
+      "type": "string",
+      "enum": [
+        "warn",
+        "error"
+      ]
+    }
+  },
+  "additionalProperties": false
+}
