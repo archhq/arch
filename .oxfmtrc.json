@@ -1,0 +1,11 @@
+{
+  "printWidth": 100,
+  "ignorePatterns": [
+    "packages/schema/json/**",
+    "**/fixtures/**",
+    "**/drizzle/**",
+    "**/*.gen.ts",
+    "**/*.snap",
+    "pnpm-lock.yaml"
+  ]
+}

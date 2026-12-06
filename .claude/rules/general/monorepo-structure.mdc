@@ -1,0 +1,53 @@
+---
+description: Package and app layout, dependency direction, and where new code belongs
+alwaysApply: true
+---
+
+# Monorepo structure
+
+```
+apps/cli            the `arch` binary: argument parsing, terminal UI, wiring. No domain logic.
+packages/schema     zod schemas + inferred types + generated JSON Schema. Depends on nothing internal.
+packages/spec       loads arch/spec.js as data and checks its cross-references. Depends on schema.
+packages/store      SQLite persistence (Drizzle, node:sqlite), provider settings. Depends on schema.
+packages/mcp        the MCP server agents talk to. Depends on schema, spec.
+packages/providers  adapters for Claude Code, Codex, Cursor (+ fake). Depends on schema, mcp.
+packages/testkit    test helpers (temp git repos, fixtures). Used only from tests.
+packages/config     shared tsconfig. No code.
+```
+
+New packages follow the same rules and are added to this map in the commit that creates them.
+
+## Dependency direction (enforced by review, not just by taste)
+
+`schema` ← `spec`, `store` ← `mcp` ← `providers` ← `apps/cli`
+
+- A package never imports from a package to its right. `apps/cli` is the only place that wires providers, the
+  store and the engine together.
+- **The engine decides, the agent reports.** Packages that decide anything about the architecture (`spec`, and
+  later `rules` and `graph`) never import `providers` or `mcp`. An agent hands over facts; code checks them.
+  This is what keeps `arch check` free of AI and the same on every run.
+- `apps/cli` contains no business rules. If a command needs a decision (is this spec valid, which rule is
+  broken, what is the next task), it belongs in a package, with a test there.
+- A type used by two packages lives in `schema`. Do not export types from `store` or `spec` for others to
+  depend on.
+- New dependencies: justify in the PR; prefer the platform (`node:` modules) over a package.
+
+## Layout inside a package
+
+- Group by **domain**, not by technical role. `spec/src/load`, `spec/src/check`, not `spec/src/services` or
+  `spec/src/helpers`.
+- One folder per concept once it has 3+ files. A package exposes its public API through its single
+  `src/index.ts` entry.
+- Keep a file next to what uses it. Promote to a higher level only when a second consumer appears.
+
+## apps/cli layout
+
+`apps/cli/src` is feature-sliced: `app`, `views`, `features`, `shared`. The full rule is in
+`.claude/rules/cli/folder-structure.mdc`. A command is a thin file in `app/commands` plus a runner in
+`app/runners/<name>`; anything that is a decision belongs in a package.
+
+## Where tests live
+
+`<package>/test/*.test.ts`. Pure logic gets unit tests next to its package; terminal UI gets Ink tests in
+`apps/cli/test`. See the testing rule.

@@ -1,0 +1,90 @@
+---
+description: Feature-Sliced Design layout for apps/cli (app, views, features, shared), the @ alias, no barrels
+globs: apps/cli/**
+paths:
+  - "apps/cli/**"
+alwaysApply: true
+---
+
+# apps/cli structure (FSD)
+
+The whole CLI is organised like our React apps: Feature-Sliced Design with four layers under
+`apps/cli/src`. Imports only go **down**: `app` → `views` → `features` → `shared`.
+
+```
+src/app/        entry and routing: index.ts (bin), main.ts, process-context.ts, commands/<name>-command.ts,
+                runners/<area>/ (what a command runs)
+src/views/      terminal screens only: <name>-view.tsx
+src/features/   one folder per domain slice, with segments
+src/shared/     cross-cutting code that knows nothing about specs, facts or providers: ui, hooks, lib
+```
+
+## app
+
+The equivalent of routes. Thin.
+
+- `commands/<name>-command.ts` holds one citty `defineCommand`: its name, description and argument schema, and a
+  `run` that calls one function from a runner. No logic, no printing.
+- `runners/<area>/` holds what a command runs: `run-<command>.ts` (one function per file), argument parsing
+  (`provider-args.ts`), context wiring (`make-context.ts`), printers, and the launchers that mount a screen
+  (`launch-<name>.tsx` → `openTui`). Runners print, call the packages and mount views; they hold no domain rules.
+- `main.ts` registers the commands; `process-context.ts` builds the real `CliContext`; `index.ts` is the bin entry.
+- Nothing imports from `app`.
+
+## views
+
+A view is a terminal screen (or one of its overlays) that composes features and shared code. `views/` holds
+**only** `<name>-view.tsx` files: no runners, launchers, argument parsers, hooks, key maps or types.
+
+- Terminal screens: `<name>-view.tsx` exporting `<Name>View` (`home-view.tsx` → `HomeView`). An overlay or prompt
+  that a screen renders is also a view file (`help-overlay-view.tsx`).
+- A view owns layout and rendering. Key handling goes in `features/<slice>/hooks/use-<name>-keys.ts`, state and
+  mode types in `features/<slice>/model`, derived data in `features/<slice>/lib`. It holds no domain rules.
+- Areas: `graph`, `flows`, `rules`, `migrate`. A view may import another view (`migrate` shows the `graph`
+  view); keep that rare. A view never imports from `app`.
+- A file over ~250 lines is split: keys into the feature's hooks, prompts and overlays into their own view files.
+
+## features
+
+A feature is a domain slice: `features/<domain>/`. Segments:
+
+- `ui/` presentational components of the slice.
+- `lib/` pure logic, one function per file (`layout-graph.ts`, `parse-query.ts`, `fit-columns.ts`).
+- `hooks/` hooks that hold the slice's behaviour (`use-graph-keys.tsx`).
+- `model/` state and actions of the slice (`graph-state.ts`).
+- A feature **never imports another feature**. When two slices must work together a view composes them; a type
+  both need moves to `@arch/schema` or `shared`.
+
+Slices today: `provider-setup`. New slices are added with the screens that need them.
+
+## shared
+
+Infrastructure and primitives only: nothing that knows about specs, facts or providers.
+
+- `shared/ui` terminal components, one per file (`panel.tsx`, `picker.tsx`, `footer.tsx`, `render-full-screen.tsx`).
+- `shared/hooks` generic hooks (`use-tick.ts`).
+- `shared/lib` pure helpers and infrastructure (`cli-context.ts`, `errors.ts`, `colors.ts`, `format.ts`,
+  `table.ts`, `text.ts`, `theme.ts`, `highlight.ts`, `prompter.ts`, `clipboard.ts`).
+- If two features need the same helper, promote it to `shared` and delete the copies.
+
+## Imports
+
+- **No barrel files** under `apps/cli`: no `index.ts` re-exports. Import from the file that defines the name.
+- Imports across folders use the alias: `import { Panel } from "@/shared/ui/panel.tsx"`. `@/` is `apps/cli/src`
+  (tsconfig `paths`, mirrored in the vitest config; tsdown reads tsconfig).
+- Siblings in the same folder use `./name.ts`. Never `../`.
+- Commands load the screens lazily: `await import("@/app/runners/graph/launch-graph.tsx")`, so Ink is only loaded
+  when a screen is shown.
+- Tests live in `apps/cli/test`, import with `@/`, and are named after the file under test.
+
+## Adding code: where does it go?
+
+| You are adding                                          | Put it in                                          |
+| ------------------------------------------------------- | -------------------------------------------------- |
+| A new CLI command                                       | `app/commands/<name>-command.ts` + `app/runners/<name>/run-<name>.ts` |
+| A box, list, prompt or key bar usable by any screen     | `shared/ui`                                        |
+| A pure function that decides what to show or print      | `features/<slice>/lib`                             |
+| State a screen reads and the actions it calls           | `features/<slice>/model`                           |
+| A new screen or overlay                                 | `views/<area>/<name>-view.tsx`                     |
+| A way to start a screen from a command                  | `app/runners/<area>/launch-<name>.tsx`             |
+| Something two slices need                               | `shared`, or a view that composes both slices      |

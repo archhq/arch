@@ -1,0 +1,70 @@
+---
+description: Code style, naming and quality bar for every TypeScript file in arch
+alwaysApply: true
+---
+
+# Core standards
+
+arch is a TypeScript (strict, ESM, Node 24) pnpm + Turborepo monorepo. Formatting and lint are owned by
+`oxfmt` (100 columns) and `oxlint`; run `pnpm check`. Do not argue with the formatter.
+`oxlint` also enforces kebab-case file names, no default exports (config files excepted), no import
+cycles, `type` over `interface`, no `any`, and no `console` in packages.
+
+## Naming
+
+- Files and folders: **kebab-case**, including React components (`graph-view.tsx`, `use-graph-keys.tsx`).
+  Tests mirror the file under test: `src/rules/no-cycles.ts` → `test/no-cycles.test.ts`. Cross-cutting suites
+  (`e2e`, `commands`) are named for what they cover.
+- A file is named for what it contains, not for its role in a layer: no `misc.ts`, `shared.ts`,
+  `utils.ts`, `helpers.ts`, `types.ts` catch-alls. If you cannot name the file, the code has no single purpose.
+- Identifiers state their role: `edge`, `moduleName`, `taskPlan`. Avoid cryptic names (`a`, `v`, `r`, `e`,
+  `t`, `s`, `k`, `fn`, `cb`, `x`). A one-letter name is fine only for an index in a loop of a few lines.
+- Booleans read as questions: `isStale`, `hasEvidence`, `canResume`.
+- Callbacks passed as props or options are `onSomething`.
+
+## Language
+
+- Functions and plain objects over classes. Model state with closures, factories (`createRuleEngine`,
+  `createMigrationRun`) and discriminated unions. The only classes allowed are `Error` subclasses, because
+  `instanceof` checks need them.
+- `type` over `interface`. Derive types from zod schemas (`z.infer`) instead of writing them twice.
+- No `any`. `unknown` only at a trust boundary, and parse it with zod right there.
+- Prefer discriminated unions with a `kind`/`type` field and exhaustive `switch` (no default that hides a
+  missing case) over booleans that combine into impossible states.
+- Named exports only. Default exports are not used.
+- `async`/`await`; never leave a promise floating (`void` it on purpose, with the error handled).
+- No magic numbers or strings: name them as constants next to where they are used.
+
+## Shape of code
+
+- Early returns and guard clauses; at most 2 levels of nesting.
+- A function does one thing: aim for under ~40 lines. A file aims for under ~300 lines; past ~400 it must be
+  split by responsibility, not by arbitrary line count.
+- Pure functions for decisions (`checkRules`, `layoutGraph`, `mergeFacts`); side effects (fs, git, processes,
+  database, terminal) live at the edges and are passed in, so the pure part is testable without mocks.
+- No duplicated logic: the second copy is the signal to extract. No premature abstraction either: extract on
+  the second use, not the first.
+- No dead code, commented-out code, or unused exports. Delete it; git remembers.
+
+## Comments
+
+- No comments in code: no line comments, block comments, JSDoc, section banners or TODOs. Names, types and
+  structure carry the meaning. If something needs explaining, rename it, extract a function with a name that
+  says it, or encode it in a type.
+- The only exceptions are comments that tools read: `@ts-expect-error` (with the reason on the same line),
+  lint directives and coverage ignores. Use them sparingly.
+- A non-obvious decision belongs in the commit message or the pull request, not in the code.
+
+## Errors
+
+- Expected failures (bad user input, missing provider, git conflicts) are values or typed errors with a
+  message that says how to fix it. Do not swallow errors: a `catch` either handles the error or rethrows it; a deliberate ignore is a named
+  function (`ignoreMissingFile`) so the intent is in the name.
+- Never `console.log` in packages. Output goes through the CLI's `ctx.out` / `ctx.err`.
+
+## Imports
+
+- Import from a package's public entry (`@arch/spec`), never from its internals (`@arch/spec/src/...`).
+  `packages/*/src/index.ts` is that entry and the only kind of `index.ts` allowed.
+- In `apps/cli` import across folders with the `@/` alias and from the defining file; siblings with `./`.
+  Always include the `.ts`/`.tsx` extension. No barrel files.
