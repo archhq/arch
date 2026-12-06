@@ -38,3 +38,6 @@ jobs:
       - run: pnpm build
       - run: node apps/cli/dist/index.js --help
       - run: pnpm test:coverage
+        if: runner.os == 'Linux'
+      - run: pnpm test
+        if: runner.os != 'Linux'
