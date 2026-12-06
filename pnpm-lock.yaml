@@ -51,6 +51,19 @@ importers:
         specifier: workspace:*
         version: link:../testkit
 
+  packages/spec:
+    dependencies:
+      '@arch/schema':
+        specifier: workspace:*
+        version: link:../schema
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@arch/testkit':
+        specifier: workspace:*
+        version: link:../testkit
+
   packages/testkit: {}
 
 packages:
