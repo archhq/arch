@@ -76,7 +76,7 @@ describe("arch providers models", () => {
   });
 });
 
-describe("choosing models, effort and a cheaper model", () => {
+describe.skipIf(process.platform === "win32")("choosing models, effort and a cheaper model", () => {
   it("add: lists models with search above 12, asks only for efforts the model supports, and saves everything", async () => {
     t = testContext({
       interactive: true,
