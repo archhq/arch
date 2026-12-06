@@ -9,5 +9,6 @@ export * from "./patch.ts";
 export * from "./plan.ts";
 export * from "./provider.ts";
 export * from "./spec.ts";
+export * from "./state.ts";
 export * from "./tokens.ts";
 export * from "./unique.ts";
