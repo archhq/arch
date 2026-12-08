@@ -41,7 +41,7 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
 const SCRIPT = `
 const show = (tab) => {
   for (const button of document.querySelectorAll("nav button")) button.setAttribute("aria-selected", String(button.dataset.tab === tab));
-  for (const section of document.querySelectorAll("main > section")) section.hidden = section.id !== tab;
+  for (const section of document.querySelectorAll("main > section")) section.hidden = section.dataset.tab !== tab;
   history.replaceState(null, "", location.search + "#" + tab);
 };
 for (const button of document.querySelectorAll("nav button")) button.addEventListener("click", () => show(button.dataset.tab));
@@ -129,9 +129,9 @@ export const renderPage = (model: PageModel, nonce: string): string => `<!DOCTYP
 ${model.notice ? `<span class="notice">${escape(model.notice)}</span>` : ""}
 </header>
 <main>
-<section id="graph">${legend()}<div class="scroll">${model.graphSvg}</div><h2>Violations</h2>${violationList(model.violations)}</section>
-<section id="flows" hidden>${flowSection(model.flows)}</section>
-<section id="diff" hidden>${diffSection(model.diff)}</section>
+<section data-tab="graph">${legend()}<div class="scroll">${model.graphSvg}</div><h2>Violations</h2>${violationList(model.violations)}</section>
+<section data-tab="flows" hidden>${flowSection(model.flows)}</section>
+<section data-tab="diff" hidden>${diffSection(model.diff)}</section>
 </main>
 <script nonce="${escape(nonce)}">${SCRIPT}</script>
 </body>

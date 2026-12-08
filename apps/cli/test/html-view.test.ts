@@ -100,6 +100,8 @@ describe("buildHtmlPage", () => {
     expect(html).toContain('<g class="module box-added" data-module="bots">');
     expect(html).toContain("src/domain/poker/engine.ts:3");
     expect(html).not.toMatch(RESOURCE_URL);
+    const markerIds = [...html.matchAll(/<marker id="([^"]+)"/g)].map((match) => match[1]);
+    expect(new Set(markerIds).size).toBe(markerIds.length);
   });
 
   it("explains when the spec cannot be read at the ref, and when nothing changed", async () => {

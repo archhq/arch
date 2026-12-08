@@ -23,7 +23,7 @@ const edgeTitle = (edge: GraphEdge): string => {
 const svgOpen = (width: number, height: number, label: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" class="arch-svg" role="img" aria-label="${escapeXml(label)}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`;
 
-const MARKERS = `<defs>${[
+const LINE_STYLES: readonly LineStyle[] = [
   "ok",
   "contract",
   "undeclared",
@@ -32,22 +32,29 @@ const MARKERS = `<defs>${[
   "added",
   "removed",
   "kept",
-]
-  .map(
+];
+
+const markerId = (idPrefix: string, style: LineStyle): string => `${idPrefix}-arrow-${style}`;
+
+const markers = (idPrefix: string): string =>
+  `<defs>${LINE_STYLES.map(
     (style) =>
-      `<marker id="arrow-${style}" class="line-${style}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>`,
-  )
-  .join("")}</defs>`;
+      `<marker id="${markerId(idPrefix, style)}" class="line-${style}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>`,
+  ).join("")}</defs>`;
 
 export const graphSvg = (
   graph: ArchGraph,
   layout: GraphLayout,
   styles: PaintStyles = {},
+  idPrefix = "graph",
 ): string => {
   const width = layout.width * CELL_WIDTH;
   const height = layout.height * CELL_HEIGHT;
   const nodes = new Map(graph.nodes.map((node) => [node.name, node]));
-  const parts = [svgOpen(width, height, `${graph.name} module graph`), MARKERS];
+  const parts = [
+    svgOpen(width, height, `${graph.name} module graph`),
+    markers(escapeXml(idPrefix)),
+  ];
   for (const label of layout.labels) {
     parts.push(
       `<text class="layer" x="${label.x * CELL_WIDTH}" y="${cy(label.y) + FONT_SIZE / 3}">${escapeXml(label.text)}</text>`,
@@ -73,7 +80,7 @@ export const graphSvg = (
       .join(" ");
     const dash = DASHED.has(style) ? ' stroke-dasharray="5 4"' : "";
     parts.push(
-      `<polyline class="edge line-${style}" data-from="${escapeXml(route.from)}" data-to="${escapeXml(route.to)}" points="${points}" fill="none"${dash} marker-end="url(#arrow-${style})"><title>${escapeXml(edgeTitle(route.edge))}</title></polyline>`,
+      `<polyline class="edge line-${style}" data-from="${escapeXml(route.from)}" data-to="${escapeXml(route.to)}" points="${points}" fill="none"${dash} marker-end="url(#${markerId(escapeXml(idPrefix), style)})"><title>${escapeXml(edgeTitle(route.edge))}</title></polyline>`,
     );
   }
   for (const box of layout.boxes) {

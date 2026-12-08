@@ -21,7 +21,8 @@ const describeEvidence = (evidence: Evidence): string => {
   return `arch/spec.js ${evidence.path}`;
 };
 
-const svgOf = (graph: ArchGraph) => graphSvg(graph, layoutGraph(graph));
+const svgOf = (graph: ArchGraph, idPrefix: string) =>
+  graphSvg(graph, layoutGraph(graph), {}, idPrefix);
 
 const pageDiff = async (root: string, ref: string, after: ArchGraph): Promise<PageDiff> => {
   const before = await specAtRef(root, ref);
@@ -34,9 +35,9 @@ const pageDiff = async (root: string, ref: string, after: ArchGraph): Promise<Pa
     ref,
     summary: diffSummary(diff),
     isEmpty: diff.isEmpty,
-    together: graphSvg(union, layoutGraph(union), diffStyles(diff)),
-    before: svgOf(beforeGraph),
-    after: svgOf(after),
+    together: graphSvg(union, layoutGraph(union), diffStyles(diff), "together"),
+    before: svgOf(beforeGraph, "before"),
+    after: svgOf(after, "after"),
   };
 };
 
@@ -46,7 +47,7 @@ export const buildHtmlPage = async (cwd: string, ref: string): Promise<PageModel
   return {
     title: `arch · ${graph.name}`,
     ...(notice ? { notice } : {}),
-    graphSvg: svgOf(graph),
+    graphSvg: svgOf(graph, "graph"),
     violations: graph.violations.map((violation) => ({
       rule: violation.rule,
       severity: violation.severity,

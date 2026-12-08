@@ -22,7 +22,7 @@ describe("graphSvg", () => {
     expect(svg.match(/<polyline class="edge /g)).toHaveLength(layout.routes.length);
     expect(svg).toContain('class="edge line-violation" data-from="poker" data-to="storage"');
     expect(svg).toMatch(
-      /line-violation" data-from="poker"[^>]*stroke-dasharray="5 4"[^>]*marker-end="url\(#arrow-violation\)"/,
+      /line-violation" data-from="poker"[^>]*stroke-dasharray="5 4"[^>]*marker-end="url\(#graph-arrow-violation\)"/,
     );
     expect(svg).toContain("<title>poker → storage: violation — breaks domain-pure:poker→storage");
     expect(svg).toContain(`width="${layout.width * 9}" height="${layout.height * 18}"`);
@@ -40,10 +40,13 @@ describe("graphSvg", () => {
       }),
     );
     const union = unionGraph(before, after);
-    const svg = graphSvg(union, layoutGraph(union), diffStyles(diffGraphs(before, after)));
+    const svg = graphSvg(union, layoutGraph(union), diffStyles(diffGraphs(before, after)), "diff");
 
     expect(svg).toContain('<g class="module box-added" data-module="bots">');
     expect(svg).toContain('class="edge line-added" data-from="bots" data-to="poker"');
+    expect(svg).toContain('<marker id="diff-arrow-added"');
+    expect(svg).toContain('marker-end="url(#diff-arrow-added)"');
+    expect(svg).not.toContain('id="graph-arrow-');
   });
 
   it("escapes names", () => {
