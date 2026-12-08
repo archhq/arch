@@ -100,6 +100,7 @@ describe("ViewerView", () => {
         graph={graph}
         layout={layout}
         cells={cells}
+        specSource=""
         initial={{ screen: "graph" }}
         onOpen={() => {}}
         onQuit={() => {}}

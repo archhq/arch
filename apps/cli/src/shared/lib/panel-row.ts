@@ -1,5 +1,6 @@
 import type { EditorTarget } from "./open-editor.ts";
 import type { TextLine } from "./text-runs.ts";
+import { glyphs } from "./theme.ts";
 
 export type PanelRow = {
   key: string;
@@ -23,7 +24,7 @@ export const panelLines = (
     key: row.key,
     runs: [
       {
-        text: row.text,
+        text: row === focused ? `${glyphs.cursor}${row.text.slice(1)}` : row.text,
         ...(row.color ? { color: row.color } : {}),
         ...(row.bold ? { bold: true } : {}),
         ...(row === focused ? { inverse: true } : {}),

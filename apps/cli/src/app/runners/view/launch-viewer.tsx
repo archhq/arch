@@ -17,6 +17,7 @@ export const launchViewer = async (
         graph={data.graph}
         layout={data.layout}
         cells={data.cells}
+        specSource={data.specSource}
         {...(data.notice ? { notice: data.notice } : {})}
         initial={state}
         onOpen={(target, current) => {
