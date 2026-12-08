@@ -9,7 +9,8 @@ alwaysApply: true
 apps/cli            the `arch` binary: argument parsing, terminal UI, wiring. No domain logic.
 packages/schema     zod schemas + inferred types + generated JSON Schema. Depends on nothing internal.
 packages/spec       loads arch/spec.js and arch.config.js as data, checks cross-references, maps files to
-                    modules. Depends on schema.
+                    modules, applies and inverts patches, and edits spec.js in place (magicast keeps the
+                    comments). Depends on schema.
 packages/facts      lists and hashes files, runs the scan through a port, checks evidence, reads and writes
                     arch/facts.json. Depends on schema, spec.
 packages/rules      the rules engine: pure functions from spec + facts to violations. Depends on schema, spec.

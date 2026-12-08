@@ -13,3 +13,5 @@ export * from "./patch/references.ts";
 export * from "./project-paths.ts";
 export * from "./spec-result.ts";
 export * from "./write/format-spec-source.ts";
+export * from "./write/update-spec-source.ts";
+export * from "./write/write-spec-file.ts";
