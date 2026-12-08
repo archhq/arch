@@ -51,10 +51,10 @@ export const UpdateContractOp = z
   .strictObject({
     op: z.literal("updateContract"),
     name: Name,
-    owner: Name.optional(),
+    owner: Name.nullable().optional(),
     methods: identifiers.optional(),
     events: identifiers.optional(),
-    schema: z.record(z.string(), z.unknown()).optional(),
+    schema: z.record(z.string(), z.unknown()).nullable().optional(),
   })
   .refine(hasAnyField(["owner", "methods", "events", "schema"]), AT_LEAST_ONE);
 
@@ -84,7 +84,11 @@ export const UpdateFlowOp = z.strictObject({
 
 export const RemoveFlowOp = z.strictObject({ op: z.literal("removeFlow"), name: Name });
 
-export const AddRuleOp = z.strictObject({ op: z.literal("addRule"), rule: SpecRule });
+export const AddRuleOp = z.strictObject({
+  op: z.literal("addRule"),
+  rule: SpecRule,
+  at: z.number().int().min(0).optional(),
+});
 
 export const RemoveRuleOp = z.strictObject({ op: z.literal("removeRule"), id: Name });
 
