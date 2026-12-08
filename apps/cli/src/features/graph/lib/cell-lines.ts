@@ -11,6 +11,8 @@ const STYLE_COLORS: Record<CellStyle, string | undefined> = {
   kept: theme.muted,
   added: theme.ok,
   removed: theme.error,
+  moved: theme.warning,
+  changed: theme.accent,
   ok: undefined,
   contract: theme.contract,
   unbacked: theme.muted,

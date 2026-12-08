@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { checkRules } from "@arch/rules";
-import { buildGraph, exportFiles } from "@arch/graph";
+import { buildGraph, diffViews, exportFiles } from "@arch/graph";
 import { Spec } from "@arch/schema";
 import { discordPokerSpec } from "@arch/testkit";
 import { describe, expect, it } from "vitest";
@@ -15,6 +15,14 @@ const D2 = process.env.D2 ?? "d2";
 const PUPPETEER = process.env.MMDC_PUPPETEER_CONFIG;
 
 const spec = Spec.parse(discordPokerSpec);
+const moved = Spec.parse({
+  ...discordPokerSpec,
+  modules: {
+    ...discordPokerSpec.modules,
+    storage: { ...discordPokerSpec.modules.storage, layer: "domain" },
+    bots: { layer: "application", path: "src/app/bots", deps: ["lobby"] },
+  },
+});
 const graph = buildGraph({
   spec,
   result: checkRules({ spec, facts: pokerViewFacts, unmapped: "warn" }),
@@ -28,7 +36,12 @@ const renderAll = (
   const dir = mkdtempSync(join(tmpdir(), `arch-render-${format}-`));
   const failures: string[] = [];
   try {
-    for (const file of exportFiles(graph, format)) {
+    const views = diffViews(buildGraph({ spec }), buildGraph({ spec: moved }));
+    const diffed = exportFiles(views.together.graph, format, views.together.styles).map((file) => ({
+      ...file,
+      path: `diff-${file.path.replace("/", "-")}`,
+    }));
+    for (const file of [...exportFiles(graph, format), ...diffed]) {
       const input = join(dir, file.path);
       mkdirSync(dirname(input), { recursive: true });
       writeFileSync(input, file.content);

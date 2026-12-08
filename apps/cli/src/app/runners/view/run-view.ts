@@ -8,11 +8,11 @@ import { renderPage } from "@/features/html-view/lib/render-page.ts";
 import type { ViewerState } from "@/views/viewer/viewer-view.tsx";
 import { buildHtmlPage } from "./html-page.ts";
 import { type ViewData, loadView } from "./load-view.ts";
+import { diffRef, loadSpecDiff } from "./load-diff.ts";
 import { LOCAL_HOST, serveHtml } from "./serve-html.ts";
+import { loadGraph } from "@/app/runners/project/load-graph.ts";
 
 export type ViewArgs = { flow?: string; html?: boolean; diff?: string; open?: boolean };
-
-const DEFAULT_DIFF_REF = "HEAD";
 
 const initialState = (data: ViewData, flow: string | undefined): ViewerState => {
   if (flow === undefined) return { screen: "graph" };
@@ -39,7 +39,7 @@ const waitForStop = (): Promise<void> =>
   });
 
 const runHtmlView = async (ctx: CliContext, args: ViewArgs): Promise<number> => {
-  const ref = args.diff?.trim() || DEFAULT_DIFF_REF;
+  const ref = diffRef(args.diff);
   await buildHtmlPage(ctx.cwd, ref);
   const server = await serveHtml(async (nonce) =>
     renderPage(await buildHtmlPage(ctx.cwd, ref), nonce),
@@ -51,8 +51,23 @@ const runHtmlView = async (ctx: CliContext, args: ViewArgs): Promise<number> => 
   return EXIT.ok;
 };
 
+const runDiffView = async (ctx: CliContext, args: ViewArgs): Promise<number> => {
+  const ref = diffRef(args.diff);
+  const { paths, spec } = await loadGraph(ctx.cwd);
+  const views = await loadSpecDiff(paths.root, ref, spec);
+  if (!ctx.interactive) {
+    const lines = views.lines.length > 0 ? views.lines : [`arch/spec.js is the same as at ${ref}.`];
+    ctx.out(`${lines.join("\n")}\n`);
+    return EXIT.ok;
+  }
+  const { launchDiff } = await import("@/app/runners/view/launch-diff.tsx");
+  await launchDiff(views, `arch view · arch/spec.js since ${ref}`);
+  return EXIT.ok;
+};
+
 export const runViewCommand = async (ctx: CliContext, args: ViewArgs): Promise<number> => {
   if (args.html) return runHtmlView(ctx, args);
+  if (args.diff !== undefined) return runDiffView(ctx, args);
   const data = await loadView(ctx.cwd);
   const initial = initialState(data, args.flow);
   if (!ctx.interactive) {

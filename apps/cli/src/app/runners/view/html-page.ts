@@ -1,16 +1,13 @@
 import {
   type ArchGraph,
   buildGraph,
-  diffGraphs,
-  diffStyles,
+  diffViews,
   graphSvg,
   layoutGraph,
   layoutSequence,
   sequenceSvg,
-  unionGraph,
 } from "@arch/graph";
 import type { Evidence } from "@arch/schema";
-import { diffSummary } from "@/features/html-view/lib/diff-summary.ts";
 import type { PageDiff, PageModel } from "@/features/html-view/lib/page-model.ts";
 import { loadGraph } from "@/app/runners/project/load-graph.ts";
 import { specAtRef } from "./spec-at-ref.ts";
@@ -27,17 +24,17 @@ const svgOf = (graph: ArchGraph, idPrefix: string) =>
 const pageDiff = async (root: string, ref: string, after: ArchGraph): Promise<PageDiff> => {
   const before = await specAtRef(root, ref);
   if (!before.ok) return { kind: "unavailable", ref, reason: before.reason };
-  const beforeGraph = buildGraph({ spec: before.spec });
-  const diff = diffGraphs(beforeGraph, after);
-  const union = unionGraph(beforeGraph, after);
+  const views = diffViews(buildGraph({ spec: before.spec }), after);
+  const svg = (mode: "together" | "before" | "after") =>
+    graphSvg(views[mode].graph, views[mode].layout, views[mode].styles, mode);
   return {
     kind: "ready",
     ref,
-    summary: diffSummary(diff),
-    isEmpty: diff.isEmpty,
-    together: graphSvg(union, layoutGraph(union), diffStyles(diff), "together"),
-    before: svgOf(beforeGraph, "before"),
-    after: svgOf(after, "after"),
+    summary: views.lines,
+    isEmpty: views.diff.isEmpty,
+    together: svg("together"),
+    before: svg("before"),
+    after: svg("after"),
   };
 };
 

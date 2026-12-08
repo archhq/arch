@@ -20,6 +20,7 @@ section[hidden] { display: none; }
 .module rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
 .module text { fill: var(--fg); }
 .box-added rect { stroke: var(--ok); stroke-width: 2.5; } .box-removed rect { stroke: var(--violation); stroke-dasharray: 5 4; }
+.box-moved rect { stroke: var(--warning); stroke-width: 2.5; } .box-changed rect { stroke: var(--contract); stroke-width: 2.5; }
 .box-kept rect { stroke: var(--unbacked); } .box-removed text, .box-kept text { fill: var(--muted); }
 .edge { stroke-width: 1.5; }
 .line-ok { stroke: var(--line); fill: var(--line); } .line-contract { stroke: var(--contract); fill: var(--contract); }
@@ -27,6 +28,7 @@ section[hidden] { display: none; }
 .line-violation { stroke: var(--violation); fill: var(--violation); stroke-width: 2; }
 .line-added { stroke: var(--ok); fill: var(--ok); stroke-width: 2; } .line-removed { stroke: var(--violation); fill: var(--violation); }
 .line-kept { stroke: var(--unbacked); fill: var(--unbacked); }
+.line-changed { stroke: var(--contract); fill: var(--contract); stroke-width: 2; }
 polyline.edge { fill: none; }
 .sequence text { fill: var(--fg); white-space: pre; }
 .seq-lifeline, .seq-runtime { fill: var(--muted); } .seq-participant { font-weight: 600; }

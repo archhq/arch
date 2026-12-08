@@ -26,6 +26,7 @@ export const EditReviewView = ({ rows, onDecide }: Props) => {
 
   const handlers: Cases<"type", EditReviewAction, void> = {
     apply: () => onDecide({ kind: "apply" }),
+    diff: () => onDecide({ kind: "diff" }),
     discard: () => onDecide({ kind: "discard" }),
     change: () => setMode("feedback"),
     back: () => setMode("review"),

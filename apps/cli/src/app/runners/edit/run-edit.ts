@@ -1,5 +1,6 @@
 import { buildEditPrompt, checkFreshness, readFacts, readProjectSources } from "@arch/facts";
 import type { AskUserInput } from "@arch/mcp";
+import { diffViews } from "@arch/graph";
 import { checkRules } from "@arch/rules";
 import type { Patch, ProviderProfile } from "@arch/schema";
 import { findProjectRoot, projectPaths, writeSpecFile } from "@arch/spec";
@@ -12,6 +13,7 @@ import type { EditDecision } from "@/features/edit/model/edit-decision.ts";
 import { viewNotice } from "@/features/graph/lib/view-notice.ts";
 import { loadProjectConfig, loadProjectSpec } from "@/app/runners/project/load-project.ts";
 import { roleProvider } from "@/app/runners/scan/role-provider.ts";
+import { specGraph } from "@/app/runners/view/load-diff.ts";
 import type { EditState } from "./edit-ports.ts";
 import { type EditRecord, openEditRecord } from "./edit-record.ts";
 import { type PatchOutcome, proposePatch } from "./propose-patch.ts";
@@ -126,7 +128,19 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
         accepted.patch,
         accepted.impact,
       );
-      const decision = await decide(ctx, editReviewRows(accepted.patch, accepted.impact), args);
+      const rows = editReviewRows(accepted.patch, accepted.impact);
+      let decision = await decide(ctx, rows, args);
+      while (decision?.kind === "diff") {
+        const { launchDiff } = await import("@/app/runners/view/launch-diff.tsx");
+        await launchDiff(
+          diffViews(specGraph(state.spec), specGraph(accepted.after)),
+          "arch edit · the proposed change",
+          {
+            canQuitBack: true,
+          },
+        );
+        decision = await decide(ctx, rows, args);
+      }
       if (decision === undefined) {
         ctx.err(
           'Nothing written. Run arch edit --yes "…" to apply it, or arch edit in a terminal to review it.\n',

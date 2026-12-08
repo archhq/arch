@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type FixtureRepo, discordPokerRepo, withDeliberateViolation } from "@arch/testkit";
 import { afterEach, describe, expect, it } from "vitest";
@@ -76,5 +77,31 @@ describe("arch view --html", () => {
     expect(await page.text()).toContain("arch/spec.js is the same as at HEAD.");
     expect(denied.status).toBe(403);
     expect(t.stdout()).toContain("Serving on 127.0.0.1 only");
+  });
+});
+
+describe("arch view --diff", () => {
+  it("lists what changed in arch/spec.js since HEAD outside a terminal", async () => {
+    repo = createPokerProject();
+    t = testContext({ cwd: repo.root });
+
+    expect(await t.run("view", "--diff")).toBe(0);
+    expect(t.stdout()).toContain("arch/spec.js is the same as at HEAD.");
+
+    const spec = readFileSync(join(repo.root, "arch", "spec.js"), "utf8");
+    writeFileSync(
+      join(repo.root, "arch", "spec.js"),
+      spec.replace('"layer": "infra"', '"layer": "domain"'),
+    );
+    expect(await t.run("view", "--diff", "--no-open")).toBe(0);
+    expect(t.stdout()).toContain("module storage moved from infra to domain");
+  });
+
+  it("exits 2 when the ref has no spec", async () => {
+    repo = createPokerProject();
+    t = testContext({ cwd: repo.root });
+
+    expect(await t.run("view", "--diff", "no-such-ref")).toBe(2);
+    expect(t.stderr()).toContain("arch: cannot compare with no-such-ref");
   });
 });

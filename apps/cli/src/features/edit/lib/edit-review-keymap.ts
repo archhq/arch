@@ -13,6 +13,7 @@ export type EditReviewKey = {
 
 export type EditReviewAction =
   | { type: "apply" }
+  | { type: "diff" }
   | { type: "change" }
   | { type: "discard" }
   | { type: "scroll"; by: number }
@@ -23,11 +24,12 @@ export type EditReviewAction =
   | { type: "none" };
 
 export const EDIT_REVIEW_FOOTER =
-  "a apply to arch/spec.js · c change with a prompt · ↑↓/j k scroll · q/esc discard";
+  "a apply to arch/spec.js · d diff · c change · ↑↓/jk scroll · q/esc discard";
 export const EDIT_FEEDBACK_FOOTER = "type what to change · enter send · esc back";
 
 const REVIEW_KEYS: Record<string, EditReviewAction> = {
   a: { type: "apply" },
+  d: { type: "diff" },
   c: { type: "change" },
   q: { type: "discard" },
   j: { type: "scroll", by: 1 },

@@ -73,7 +73,7 @@ describe("EditReviewView", () => {
         moved: storage infra → domain
         with other dependencies: poker
       ! arch/spec.js was rewritten from scratch
-      a apply to arch/spec.js · c change with a prompt · ↑↓/j k scroll · q/esc discard"
+      a apply to arch/spec.js · d diff · c change · ↑↓/jk scroll · q/esc discard"
     `);
   });
 
@@ -90,11 +90,11 @@ describe("EditReviewView", () => {
         1. move module storage to domain
         2. set deps of poker to storage
         3. add module bots in application at src/app/bots
-      a apply to arch/spec.js · c change with a prompt · ↑↓/j k scroll · q/esc discard"
+      a apply to arch/spec.js · d diff · c change · ↑↓/jk scroll · q/esc discard"
     `);
   });
 
-  it("applies with a, discards with q or esc, and sends a change with c", async () => {
+  it("applies with a, discards with q or esc, opens the diff with d and sends a change with c", async () => {
     const { view, decisions } = review(100);
     await until(view.lastFrame, "q/esc discard");
     const decided = (count: number) =>
@@ -105,6 +105,8 @@ describe("EditReviewView", () => {
     await decided(2);
     view.stdin.write("\u001b");
     await decided(3);
+    view.stdin.write("d");
+    await decided(4);
     view.stdin.write("c");
     await until(view.lastFrame, "enter send");
     view.stdin.write("split bots");
@@ -114,12 +116,13 @@ describe("EditReviewView", () => {
     view.stdin.write("s");
     await until(view.lastFrame, "change: split bots▏");
     view.stdin.write("\r");
-    await decided(4);
+    await decided(5);
 
     expect(decisions).toEqual([
       { kind: "apply" },
       { kind: "discard" },
       { kind: "discard" },
+      { kind: "diff" },
       { kind: "change", feedback: "split bots" },
     ]);
   });

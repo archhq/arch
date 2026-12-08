@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type FixtureRepo, discordPokerRepo, withDeliberateViolation } from "@arch/testkit";
 import { afterEach, describe, expect, it } from "vitest";
@@ -63,5 +63,21 @@ describe("arch export", () => {
     expect(await t.run("export", "mermaid", "--stdout")).toBe(0);
     expect(t.stderr()).toContain("No arch/facts.json yet");
     expect(t.stdout()).toContain('m_lobby -->|"GameEngine"| m_poker');
+  });
+
+  it("marks what changed since a git revision with --diff", async () => {
+    setUp();
+    const spec = readFileSync(join(repo.root, "arch", "spec.js"), "utf8");
+    writeFileSync(
+      join(repo.root, "arch", "spec.js"),
+      spec.replace('"layer": "infra"', '"layer": "domain"'),
+    );
+
+    expect(await t.run("export", "mermaid", "--diff", "--stdout")).toBe(0);
+    expect(t.stderr()).toContain(
+      "Marking the changes since HEAD: module storage moved from infra to domain",
+    );
+    expect(t.stdout()).toContain("  class m_storage moved");
+    expect(t.stdout()).toContain("% flows/playerAction.mmd");
   });
 });

@@ -1,18 +1,20 @@
 import type { ArchGraph, GraphEdge, GraphNode } from "../model/build-graph.ts";
 import type { PaintStyles } from "../layout/layout-graph.ts";
+import type { DiffMark } from "../layout/paint-grid.ts";
 
-export type NodeField = "layer" | "path" | "deps" | "provides" | "consumes";
+export type NodeField = "path" | "deps" | "provides" | "consumes";
 export type NodeChange = { name: string; fields: NodeField[] };
+export type NodeMove = { name: string; from: string; to: string };
 export type EdgeRef = { from: string; to: string };
 
 export type GraphDiff = {
-  nodes: { added: string[]; removed: string[]; changed: NodeChange[] };
+  nodes: { added: string[]; removed: string[]; moved: NodeMove[]; changed: NodeChange[] };
   edges: { added: EdgeRef[]; removed: EdgeRef[]; changed: EdgeRef[] };
   flows: { added: string[]; removed: string[]; changed: string[] };
   isEmpty: boolean;
 };
 
-const NODE_FIELDS: readonly NodeField[] = ["layer", "path", "deps", "provides", "consumes"];
+const NODE_FIELDS: readonly NodeField[] = ["path", "deps", "provides", "consumes"];
 
 const edgeKey = (edge: EdgeRef): string => `${edge.from}→${edge.to}`;
 
@@ -52,6 +54,13 @@ export const diffGraphs = (before: ArchGraph, after: ArchGraph): GraphDiff => {
     nodes: {
       added: nodes.added,
       removed: nodes.removed,
+      moved: nodes.kept
+        .filter((name) => nodesBefore.get(name)!.layer !== nodesAfter.get(name)!.layer)
+        .map((name) => ({
+          name,
+          from: nodesBefore.get(name)!.layer,
+          to: nodesAfter.get(name)!.layer,
+        })),
       changed: nodes.kept
         .map((name) => ({
           name,
@@ -103,24 +112,26 @@ export const unionGraph = (before: ArchGraph, after: ArchGraph): ArchGraph => {
   };
 };
 
-export const diffStyles = (diff: GraphDiff): PaintStyles => {
-  const addedNodes = new Set(diff.nodes.added);
-  const removedNodes = new Set(diff.nodes.removed);
-  const changedNodes = new Set(diff.nodes.changed.map((change) => change.name));
-  const addedEdges = new Set([...diff.edges.added, ...diff.edges.changed].map(edgeKey));
-  const removedEdges = new Set(diff.edges.removed.map(edgeKey));
+const markOf = <T>(groups: readonly [DiffMark, ReadonlySet<T>][], key: T): DiffMark =>
+  groups.find(([, members]) => members.has(key))?.[0] ?? "kept";
+
+/** The diff mark of every module and edge: the one model every renderer draws a change from. */
+export const diffStyles = (
+  diff: GraphDiff,
+): PaintStyles & { box: (node: GraphNode) => DiffMark; line: (edge: GraphEdge) => DiffMark } => {
+  const nodes: [DiffMark, ReadonlySet<string>][] = [
+    ["added", new Set(diff.nodes.added)],
+    ["removed", new Set(diff.nodes.removed)],
+    ["moved", new Set(diff.nodes.moved.map((move) => move.name))],
+    ["changed", new Set(diff.nodes.changed.map((change) => change.name))],
+  ];
+  const edges: [DiffMark, ReadonlySet<string>][] = [
+    ["added", new Set(diff.edges.added.map(edgeKey))],
+    ["removed", new Set(diff.edges.removed.map(edgeKey))],
+    ["changed", new Set(diff.edges.changed.map(edgeKey))],
+  ];
   return {
-    box: (node) =>
-      addedNodes.has(node.name) || changedNodes.has(node.name)
-        ? "added"
-        : removedNodes.has(node.name)
-          ? "removed"
-          : "kept",
-    line: (edge) =>
-      addedEdges.has(edgeKey(edge))
-        ? "added"
-        : removedEdges.has(edgeKey(edge))
-          ? "removed"
-          : "kept",
+    box: (node) => markOf(nodes, node.name),
+    line: (edge) => markOf(edges, edgeKey(edge)),
   };
 };

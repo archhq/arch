@@ -1,3 +1,4 @@
+import { withOptionalValues } from "@/shared/lib/optional-values.ts";
 import { type CommandDef, defineCommand, renderUsage, runCommand } from "citty";
 import pkg from "../../package.json" with { type: "json" };
 import { checkCommand } from "@/app/commands/check-command.ts";
@@ -59,7 +60,7 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
   const previous = process.exitCode;
   process.exitCode = undefined;
   try {
-    await runCommand(main, { rawArgs: argv });
+    await runCommand(main, { rawArgs: withOptionalValues(argv) });
     return typeof process.exitCode === "number" ? process.exitCode : EXIT.ok;
   } catch (err) {
     if (err instanceof PromptCancelled) {

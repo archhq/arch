@@ -3,7 +3,8 @@ import { type Direction, STEP, directionBetween, opposite } from "./directions.t
 import type { Box, Label } from "./place-boxes.ts";
 import type { Route } from "./route-edges.ts";
 
-export type DiffMark = "added" | "removed" | "kept";
+export const DIFF_MARKS = ["added", "removed", "moved", "changed", "kept"] as const;
+export type DiffMark = (typeof DIFF_MARKS)[number];
 export type LineStyle = EdgeStatus | DiffMark;
 export type BoxStyle = "box" | DiffMark;
 export type CellStyle = "empty" | "label" | BoxStyle | LineStyle;
@@ -41,6 +42,8 @@ const PRIORITY: Record<LineStyle, number> = {
   contract: 2,
   unbacked: 3,
   added: 4,
+  moved: 4,
+  changed: 4,
   undeclared: 4,
   removed: 5,
   violation: 5,

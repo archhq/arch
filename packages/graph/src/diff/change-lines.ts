@@ -1,8 +1,10 @@
-import type { GraphDiff } from "@arch/graph";
+import type { GraphDiff } from "./diff-graphs.ts";
 
-export const diffSummary = (diff: GraphDiff): string[] => [
+/** The change set in words; the terminal, the page and the exports all list these lines. */
+export const changeLines = (diff: GraphDiff): string[] => [
   ...diff.nodes.added.map((name) => `module ${name} added`),
   ...diff.nodes.removed.map((name) => `module ${name} removed`),
+  ...diff.nodes.moved.map((move) => `module ${move.name} moved from ${move.from} to ${move.to}`),
   ...diff.nodes.changed.map(
     (change) => `module ${change.name} changed: ${change.fields.join(", ")}`,
   ),

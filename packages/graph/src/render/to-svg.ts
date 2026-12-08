@@ -31,6 +31,8 @@ const LINE_STYLES: readonly LineStyle[] = [
   "violation",
   "added",
   "removed",
+  "moved",
+  "changed",
   "kept",
 ];
 

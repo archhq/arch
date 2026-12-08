@@ -16,7 +16,7 @@ export const viewCommand = (ctx: CliContext) =>
       },
       diff: {
         type: "string",
-        description: "Git revision to compare arch/spec.js with in the page (default HEAD)",
+        description: "Show what changed in arch/spec.js since this git revision (default HEAD)",
       },
       open: {
         type: "boolean",

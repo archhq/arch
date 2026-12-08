@@ -1,6 +1,9 @@
 import type { StepEvidenceKind } from "@arch/rules";
 import { stepMarker } from "../flows/layout-sequence.ts";
 import type { ArchGraph, EdgeStatus, GraphEdge } from "../model/build-graph.ts";
+import { DIFF_COLORS, isDiffMark } from "../diff/diff-colors.ts";
+import type { PaintStyles } from "../layout/layout-graph.ts";
+import type { DiffMark } from "../layout/paint-grid.ts";
 import { safeId } from "./ids.ts";
 
 const INDENT = "  ";
@@ -35,7 +38,18 @@ const block = (head: string, body: readonly string[], depth = 0): string[] => {
   return [`${pad}${head} {`, ...body.map((line) => `${pad}${INDENT}${line}`), `${pad}}`];
 };
 
-export const moduleD2 = (graph: ArchGraph): string => {
+const diffStyle = (mark: DiffMark, isBox: boolean): string[] => [
+  `style.stroke: "${DIFF_COLORS[mark]}"`,
+  ...(mark === "removed" ? ["style.stroke-dash: 3"] : []),
+  ...(mark === "kept" ? [] : [`style.stroke-width: ${isBox ? 3 : 2}`]),
+];
+
+/** Diff marks become stroke styles on modules and edges, in the colors of DIFF_COLORS. */
+export const moduleD2 = (graph: ArchGraph, paint: PaintStyles = {}): string => {
+  const boxMark = (node: (typeof graph.nodes)[number]) => {
+    const mark = paint.box?.(node);
+    return mark !== undefined && isDiffMark(mark) ? mark : undefined;
+  };
   const layerOf = new Map(graph.nodes.map((node) => [node.name, node.layer]));
   const path = (name: string) => `${safeId(layerOf.get(name)!)}.${safeId(name)}`;
   const lines = ["direction: down"];
@@ -45,7 +59,12 @@ export const moduleD2 = (graph: ArchGraph): string => {
     lines.push(
       ...block(`${safeId(layer)}`, [
         `label: ${d2String(layer)}`,
-        ...nodes.map((node) => `${safeId(node.name)}: ${d2String(node.name)}`),
+        ...nodes.flatMap((node) => {
+          const mark = boxMark(node);
+          return mark
+            ? block(`${safeId(node.name)}: ${d2String(node.name)}`, diffStyle(mark, true))
+            : [`${safeId(node.name)}: ${d2String(node.name)}`];
+        }),
       ]),
     );
   }
@@ -54,7 +73,12 @@ export const moduleD2 = (graph: ArchGraph): string => {
     lines.push(
       ...block(
         `${path(edge.from)} -> ${path(edge.to)}${label ? `: ${d2String(label)}` : ""}`,
-        EDGE_STYLES[edge.status],
+        (() => {
+          const mark = paint.line?.(edge);
+          return mark !== undefined && isDiffMark(mark)
+            ? diffStyle(mark, false)
+            : EDGE_STYLES[edge.status];
+        })(),
       ),
     );
   }

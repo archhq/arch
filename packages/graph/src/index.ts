@@ -1,4 +1,7 @@
+export * from "./diff/change-lines.ts";
+export * from "./diff/diff-colors.ts";
 export * from "./diff/diff-graphs.ts";
+export * from "./diff/diff-views.ts";
 export * from "./export/export-files.ts";
 export * from "./export/ids.ts";
 export * from "./export/to-d2.ts";

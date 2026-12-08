@@ -1,6 +1,9 @@
 import type { StepEvidenceKind } from "@arch/rules";
 import { stepMarker } from "../flows/layout-sequence.ts";
 import type { ArchGraph, EdgeStatus, FlowStep, GraphEdge } from "../model/build-graph.ts";
+import { DIFF_COLORS, isDiffMark } from "../diff/diff-colors.ts";
+import type { PaintStyles } from "../layout/layout-graph.ts";
+import type { DiffMark } from "../layout/paint-grid.ts";
 import { quoteLabel, safeId } from "./ids.ts";
 
 const INDENT = "  ";
@@ -29,7 +32,19 @@ const edgeLabel = (edge: GraphEdge): string | undefined => {
 
 const nodeId = (name: string): string => `m_${safeId(name)}`;
 
-export const moduleMermaid = (graph: ArchGraph): string => {
+const DIFF_CLASSES: Record<DiffMark, string> = {
+  added: `stroke:${DIFF_COLORS.added},stroke-width:3px`,
+  removed: `stroke:${DIFF_COLORS.removed},stroke-width:2px,stroke-dasharray:5 4`,
+  moved: `stroke:${DIFF_COLORS.moved},stroke-width:3px`,
+  changed: `stroke:${DIFF_COLORS.changed},stroke-width:3px`,
+  kept: `stroke:${DIFF_COLORS.kept},color:${DIFF_COLORS.kept}`,
+};
+
+const linkStyle = (mark: DiffMark): string =>
+  `stroke:${DIFF_COLORS[mark]}${mark === "kept" ? "" : ",stroke-width:2px"}`;
+
+/** Diff marks become classes on modules and link styles on edges, in the colors of DIFF_COLORS. */
+export const moduleMermaid = (graph: ArchGraph, paint: PaintStyles = {}): string => {
   const lines = ["flowchart TB"];
   for (const layer of [...graph.layers].reverse()) {
     const nodes = graph.nodes.filter((node) => node.layer === layer);
@@ -42,14 +57,25 @@ export const moduleMermaid = (graph: ArchGraph): string => {
   const styles: string[] = [];
   graph.edges.forEach((edge, index) => {
     const label = edgeLabel(edge);
-    const link = LINKS[edge.status];
+    const mark = paint.line?.(edge);
+    const diffMark = mark !== undefined && isDiffMark(mark) ? mark : undefined;
+    const link = diffMark ? (diffMark === "removed" ? "-.->" : "-->") : LINKS[edge.status];
     lines.push(
       `${INDENT}${nodeId(edge.from)} ${link}${label ? `|${quoteLabel(label)}|` : ""} ${nodeId(edge.to)}`,
     );
-    const style = LINK_STYLES[edge.status];
+    const style = diffMark ? linkStyle(diffMark) : LINK_STYLES[edge.status];
     if (style) styles.push(`${INDENT}linkStyle ${index} ${style}`);
   });
-  return `${[...lines, ...styles].join("\n")}\n`;
+  const marks = graph.nodes.flatMap((node) => {
+    const mark = paint.box?.(node);
+    return mark !== undefined && isDiffMark(mark) ? [[node.name, mark] as const] : [];
+  });
+  const used = [...new Set(marks.map(([, mark]) => mark))].sort();
+  const classes = [
+    ...used.map((mark) => `${INDENT}classDef ${mark} ${DIFF_CLASSES[mark]}`),
+    ...marks.map(([name, mark]) => `${INDENT}class ${nodeId(name)} ${mark}`),
+  ];
+  return `${[...lines, ...styles, ...classes].join("\n")}\n`;
 };
 
 const ARROWS: Record<StepEvidenceKind, string> = {

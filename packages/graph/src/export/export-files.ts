@@ -1,3 +1,4 @@
+import type { PaintStyles } from "../layout/layout-graph.ts";
 import type { ArchGraph } from "../model/build-graph.ts";
 import { flowD2, moduleD2 } from "./to-d2.ts";
 import { flowMermaid, moduleMermaid } from "./to-mermaid.ts";
@@ -8,7 +9,7 @@ export type ExportFile = { path: string; content: string };
 
 type Writer = {
   extension: string;
-  modules: (graph: ArchGraph) => string;
+  modules: (graph: ArchGraph, paint?: PaintStyles) => string;
   flow: (graph: ArchGraph, flow: string) => string;
 };
 
@@ -19,15 +20,21 @@ const WRITERS: Record<ExportFormat, Writer> = {
 
 const SAFE_FILE = /[^A-Za-z0-9._-]/g;
 
-export const exportFiles = (graph: ArchGraph, format: ExportFormat): ExportFile[] => {
+/** The module diagram uses `paint` (diff marks, for example); flows are drawn from `flowsFrom`. */
+export const exportFiles = (
+  graph: ArchGraph,
+  format: ExportFormat,
+  paint: PaintStyles = {},
+  flowsFrom: ArchGraph = graph,
+): ExportFile[] => {
   const writer = WRITERS[format];
   return [
-    { path: `modules.${writer.extension}`, content: writer.modules(graph) },
-    ...Object.keys(graph.flowSteps)
+    { path: `modules.${writer.extension}`, content: writer.modules(graph, paint) },
+    ...Object.keys(flowsFrom.flowSteps)
       .sort()
       .map((flow) => ({
         path: `flows/${flow.replace(SAFE_FILE, "_")}.${writer.extension}`,
-        content: writer.flow(graph, flow),
+        content: writer.flow(flowsFrom, flow),
       })),
   ];
 };
