@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 
 const MAX_ISSUES = 20;
 const specPath = process.argv[1];
+const label = process.argv[2];
 const issues = [];
 
 const report = (path, message) => {
@@ -70,7 +71,7 @@ try {
   if (!("default" in loaded)) {
     finish({
       ok: false,
-      issues: [{ path: "", message: "the spec must export default the spec object" }],
+      issues: [{ path: "", message: "the " + label + " must export default the " + label + " object" }],
     });
   } else {
     walk(loaded.default, "", []);
@@ -80,8 +81,8 @@ try {
   const text = firstLine(error && error.message ? error.message : error);
   const message =
     error && error.code === "ERR_ACCESS_DENIED"
-      ? "the spec may only read files in its own folder and may not run processes or threads: " + text
-      : "the spec failed to load: " + text;
+      ? "the " + label + " may only read files in its own folder and may not run processes or threads: " + text
+      : "the " + label + " failed to load: " + text;
   finish({ ok: false, issues: [{ path: "", message }] });
 }
 `;
