@@ -14,6 +14,8 @@ settings writer); it has diverged since, so do not expect to merge from crit.
 - `pnpm check` lint + format check (oxlint, oxfmt); `pnpm fmt` fixes formatting
 - `pnpm check-types` type-check every package (turbo); `pnpm test` all tests; `pnpm test:coverage`
 - `pnpm test:live` tests that run real agent CLIs (`ARCH_LIVE=1`), never part of `pnpm test`
+- `pnpm test:render` renders every exported diagram with mermaid-cli and d2 (`MMDC`, `D2`, and
+  `MMDC_PUPPETEER_CONFIG` point at the binaries and a puppeteer config); never part of `pnpm test`
 - `pnpm --filter @arch/cli build` build the binary to `apps/cli/dist`
 - `pnpm --filter @arch/schema generate` regenerate the JSON Schemas after a schema change
 

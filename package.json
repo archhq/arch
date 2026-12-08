@@ -9,6 +9,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:live": "ARCH_LIVE=1 vitest run --project live",
+    "test:render": "ARCH_RENDER=1 vitest run --project live render",
     "lint": "oxlint",
     "fmt": "oxfmt --write",
     "fmt:check": "oxfmt --check",
