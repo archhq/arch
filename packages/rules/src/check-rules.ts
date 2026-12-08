@@ -1,4 +1,12 @@
-import type { ArchConfig, Facts, MappingReport, Spec, SpecRule, Violation } from "@arch/schema";
+import type {
+  ArchConfig,
+  Facts,
+  FileMapping,
+  MappingReport,
+  Spec,
+  SpecRule,
+  Violation,
+} from "@arch/schema";
 import { mapFiles, mappingReport } from "@arch/spec";
 import { type ModuleGraph, buildModuleGraph } from "./graph/build-module-graph.ts";
 import { checkContracts } from "./checks/check-contracts.ts";
@@ -12,7 +20,12 @@ import { checkOnlyThroughContracts } from "./checks/check-only-through-contracts
 
 export type RulesInput = { spec: Spec; facts: Facts; unmapped: ArchConfig["unmapped"] };
 
-export type RulesResult = { violations: Violation[]; mapping: MappingReport; graph: ModuleGraph };
+export type RulesResult = {
+  violations: Violation[];
+  mapping: MappingReport;
+  files: FileMapping;
+  graph: ModuleGraph;
+};
 
 const SEVERITY_ORDER = { error: 0, warning: 1 } as const;
 
@@ -39,5 +52,5 @@ export const checkRules = ({ spec, facts, unmapped }: RulesInput): RulesResult =
     ...checkContracts(spec),
     ...checkFlows(spec, graph),
   ];
-  return { violations: violations.sort(compareViolations), mapping, graph };
+  return { violations: violations.sort(compareViolations), mapping, files, graph };
 };

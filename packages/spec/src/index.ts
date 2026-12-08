@@ -1,3 +1,4 @@
+export * from "./check/check-draft.ts";
 export * from "./check/check-references.ts";
 export * from "./check/parse-spec.ts";
 export * from "./flows/parse-flow-step.ts";
@@ -8,3 +9,4 @@ export * from "./map/map-files.ts";
 export * from "./map/mapping-report.ts";
 export * from "./project-paths.ts";
 export * from "./spec-result.ts";
+export * from "./write/format-spec-source.ts";

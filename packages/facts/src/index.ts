@@ -13,3 +13,5 @@ export * from "./store/merge-facts.ts";
 export * from "./store/read-facts.ts";
 export * from "./store/serialize-facts.ts";
 export * from "./store/write-facts.ts";
+export * from "./init/init-prompt.ts";
+export * from "./init/summarize-tree.ts";

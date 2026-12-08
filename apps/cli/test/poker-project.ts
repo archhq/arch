@@ -1,7 +1,9 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { readProjectSources, writeFacts } from "@arch/facts";
-import { ArchConfig, FACTS_VERSION } from "@arch/schema";
+import { planBatches, readProjectSources, writeFacts } from "@arch/facts";
+import type { FakeRunInput } from "@arch/providers";
+import { ArchConfig, FACTS_VERSION, type Spec } from "@arch/schema";
+import { mapFiles } from "@arch/spec";
 import {
   type FixtureRepo,
   createFixtureRepo,
@@ -31,4 +33,26 @@ export const writeTruthfulFacts = (repo: FixtureRepo): void => {
       importEdgesOf(file.path, file.content).map((edge) => ({ from: file.path, ...edge })),
     ),
   });
+};
+
+export const truthfulScanRuns = (repo: FixtureRepo, spec: Spec | undefined): FakeRunInput[] => {
+  const sources = readProjectSources(repo.root, ArchConfig.parse(discordPokerConfig));
+  const mapping = mapFiles(
+    spec,
+    sources.files.map((file) => file.path),
+  );
+  return planBatches(sources.files, mapping).map((batch) => ({
+    match: { kind: "scan", promptIncludes: `- ${batch.files[0]!.path}\n` },
+    calls: [
+      {
+        tool: "report_edges",
+        args: {
+          files: batch.files.map((file) => ({
+            path: file.path,
+            edges: importEdgesOf(file.path, file.content),
+          })),
+        },
+      },
+    ],
+  }));
 };
