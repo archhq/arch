@@ -1,5 +1,12 @@
 import { relative } from "node:path";
-import { type ScanEvent, type ScanProjectResult, scanProject, writeFacts } from "@arch/facts";
+import {
+  type ScanEvent,
+  type ScanProjectResult,
+  readFacts,
+  scanProject,
+  writeFacts,
+} from "@arch/facts";
+import type { Facts } from "@arch/schema";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
 import { colors } from "@/shared/lib/colors.ts";
 import { EXIT } from "@/shared/lib/errors.ts";
@@ -9,7 +16,7 @@ import { type Project, loadProject } from "@/app/runners/project/load-project.ts
 import { roleProvider } from "./role-provider.ts";
 import { createScanAgent } from "./scan-agent.ts";
 
-export type ScanArgs = { json?: boolean };
+export type ScanArgs = { json?: boolean; all?: boolean };
 
 type ProgressSink = { onEvent(event: ScanEvent): void; close(): Promise<void> };
 
@@ -35,6 +42,15 @@ const abortOnInterrupt = (): { signal: AbortSignal; release(): void } => {
   return { signal: controller.signal, release: () => process.off("SIGINT", abort) };
 };
 
+const previousFacts = (ctx: CliContext, project: Project): Facts | undefined => {
+  const read = readFacts(project.paths.factsPath);
+  if (read.kind === "ok") return read.facts;
+  if (read.kind === "invalid") {
+    ctx.err(`arch: arch/facts.json is invalid (${read.message}); scanning every file\n`);
+  }
+  return undefined;
+};
+
 export const scanWithProgress = async (
   ctx: CliContext,
   project: Project,
@@ -48,6 +64,8 @@ export const scanWithProgress = async (
       root: project.paths.root,
       spec: project.spec,
       config: project.config,
+      previous: previousFacts(ctx, project),
+      isFullScan: args.all === true,
       runBatch: createScanAgent(ctx, profile, project.paths.root),
       scannedWith: { provider: profile.name, model: profile.fastModel ?? profile.model },
       signal: interrupt.signal,

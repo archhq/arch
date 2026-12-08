@@ -13,8 +13,11 @@ const listed = <T>(items: readonly T[], line: (item: T) => string): string[] => 
 
 export const formatScanSummary = (report: ScanReport, factsFile: string, c: Colors): string => {
   const tokens = formatTokens(effectiveTokens(report.usage));
+  const unchanged = report.unchanged > 0 ? ` (${report.unchanged} unchanged)` : "";
   const lines = [
-    `${c.green("✓")} Scanned ${plural(report.scanned, "file")}: ${plural(report.edges, "edge")} · ${tokens} tokens → ${factsFile}`,
+    report.scanned === 0 && report.failed.length === 0
+      ? `${c.green("✓")} ${factsFile} is up to date${unchanged}`
+      : `${c.green("✓")} Scanned ${plural(report.scanned, "file")}${unchanged}: ${plural(report.edges, "edge")} · ${tokens} tokens → ${factsFile}`,
   ];
   if (report.rejected.length > 0) {
     lines.push(

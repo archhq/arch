@@ -4,6 +4,7 @@ import type { FailedFile, ScanResult } from "./run-scan.ts";
 
 export type ScanReport = {
   scanned: number;
+  unchanged: number;
   edges: number;
   failed: FailedFile[];
   rejected: RejectedEdge[];
@@ -11,8 +12,13 @@ export type ScanReport = {
   usage: TokenUsage;
 };
 
-export const scanReport = (result: ScanResult, skipped: readonly SkippedFile[]): ScanReport => ({
+export const scanReport = (
+  result: ScanResult,
+  skipped: readonly SkippedFile[],
+  unchanged: number,
+): ScanReport => ({
   scanned: result.scanned.length,
+  unchanged,
   edges: result.edges.length,
   failed: result.failed,
   rejected: result.rejected,

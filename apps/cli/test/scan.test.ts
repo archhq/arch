@@ -89,6 +89,79 @@ describe("arch scan", () => {
     expect(t.stderr()).toContain("  retry #1 m0");
   });
 
+  it("rescans nothing when nothing changed and leaves facts.json byte for byte the same", async () => {
+    repo = createGeneratedRepo();
+    t = testContext({ cwd: repo.root });
+    fakeProvidersJson(t);
+    t.script({ runs: scanRunsFor(repo, Spec.parse(generatedSpec), allPaths()) });
+    await t.run("scan");
+    const first = readFileSync(join(repo.root, "arch", "facts.json"));
+
+    expect(await t.run("scan")).toBe(0);
+
+    expect(readFileSync(join(repo.root, "arch", "facts.json")).equals(first)).toBe(true);
+    expect(t.fakes.at(-1)?.calls).toEqual([]);
+    expect(t.stdout()).toContain("✓ arch/facts.json is up to date (150 unchanged)");
+  });
+
+  it("rescans only the changed file and drops a deleted one", async () => {
+    repo = createGeneratedRepo();
+    t = testContext({ cwd: repo.root });
+    fakeProvidersJson(t);
+    const spec = Spec.parse(generatedSpec);
+    t.script({ runs: scanRunsFor(repo, spec, allPaths()) });
+    await t.run("scan");
+    repo.write({
+      "src/m1/f3.ts": `// edited\n${readFileSync(join(repo.root, "src/m1/f3.ts"), "utf8")}`,
+    });
+    repo.remove("src/m2/f9.ts");
+    const edited = { ...truthfulReport("src/m1/f3.ts") };
+    edited.edges = edited.edges.map((edge) => ({ ...edge, line: 2 }));
+    t.script({
+      runs: [
+        {
+          match: { kind: "scan", promptIncludes: "- src/m1/f3.ts\n" },
+          calls: [{ tool: "report_edges", args: { files: [edited] } }],
+        },
+      ],
+    });
+
+    expect(await t.run("scan")).toBe(0);
+
+    const calls = t.fakes.at(-1)?.calls ?? [];
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.task.prompt).toContain("these 1 files (group: m1)");
+    const facts = readFacts();
+    expect(facts.files["src/m2/f9.ts"]).toBeUndefined();
+    expect(facts.edges.find((edge) => edge.from === "src/m1/f3.ts")?.line).toBe(2);
+    expect(facts.edges).toHaveLength(149);
+    expect(t.stdout()).toContain("Scanned 1 file (148 unchanged): 1 edge");
+  });
+
+  it("rescans every file with --all", async () => {
+    repo = createGeneratedRepo();
+    t = testContext({ cwd: repo.root });
+    fakeProvidersJson(t);
+    const runs = scanRunsFor(repo, Spec.parse(generatedSpec), allPaths());
+    t.script({ runs: [...runs, ...runs] });
+    await t.run("scan");
+
+    expect(await t.run("scan", "--all")).toBe(0);
+    expect(t.fakes.at(-1)?.calls).toHaveLength(10);
+  });
+
+  it("scans everything again when facts.json is broken", async () => {
+    repo = createGeneratedRepo();
+    repo.write({ "arch/facts.json": "{" });
+    t = testContext({ cwd: repo.root });
+    fakeProvidersJson(t);
+    t.script({ runs: scanRunsFor(repo, Spec.parse(generatedSpec), allPaths()) });
+
+    expect(await t.run("scan")).toBe(0);
+    expect(t.stderr()).toContain("arch/facts.json is invalid (not JSON");
+    expect(Object.keys(readFacts().files)).toHaveLength(150);
+  });
+
   it("prints the report as JSON", async () => {
     repo = createGeneratedRepo();
     t = testContext({ cwd: repo.root });
