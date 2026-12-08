@@ -49,6 +49,7 @@ pnpm test:coverage
 | `packages/spec`      | loading and cross-checking `arch/spec.js`, file mapping |
 | `packages/facts`     | scan orchestration, evidence checks, `facts.json`       |
 | `packages/rules`     | the rules engine, pure and without AI                   |
+| `packages/graph`     | graph model, layer layout, spec diff, exports           |
 | `packages/store`     | SQLite state store, provider settings                   |
 | `packages/mcp`       | the MCP server agents talk to                           |
 | `packages/providers` | adapters for Claude Code, Codex, Cursor and a fake one  |
