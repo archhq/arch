@@ -29,8 +29,11 @@ cycles, `type` over `interface`, no `any`, and no `console` in packages.
   `instanceof` checks need them.
 - `type` over `interface`. Derive types from zod schemas (`z.infer`) instead of writing them twice.
 - No `any`. `unknown` only at a trust boundary, and parse it with zod right there.
-- Prefer discriminated unions with a `kind`/`type` field and exhaustive `switch` (no default that hides a
-  missing case) over booleans that combine into impossible states.
+- Prefer discriminated unions with a `kind`/`type` field over booleans that combine into impossible states.
+- No `switch`. Branch on a union with a handler object: `Cases<"type", Union, Result>` and
+  `match(value, "type", CASES)` from `@arch/schema`, which keep every case required (use `ignore` for a
+  variant with nothing to do). Branch on a plain enum with `Record<Enum, Value>`. For untrusted input
+  (parsed JSON), check `Object.hasOwn(CASES, key)` before the lookup.
 - Named exports only. Default exports are not used.
 - `async`/`await`; never leave a promise floating (`void` it on purpose, with the error handled).
 - No magic numbers or strings: name them as constants next to where they are used.

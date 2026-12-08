@@ -65,16 +65,14 @@ export const buildCheckReport = async (cwd: string): Promise<CheckReport> => {
   );
 };
 
-const render = (report: CheckReport, format: CheckFormat, ctx: CliContext): string => {
-  switch (format) {
-    case "json":
-      return `${JSON.stringify(report, null, 2)}\n`;
-    case "github":
-      return formatCheckGithub(report);
-    case "text":
-      return formatCheckText(report, colors(ctx.color));
-  }
+const RENDERERS: Record<CheckFormat, (report: CheckReport, ctx: CliContext) => string> = {
+  json: (report) => `${JSON.stringify(report, null, 2)}\n`,
+  github: (report) => formatCheckGithub(report),
+  text: (report, ctx) => formatCheckText(report, colors(ctx.color)),
 };
+
+const render = (report: CheckReport, format: CheckFormat, ctx: CliContext): string =>
+  RENDERERS[format](report, ctx);
 
 export const runCheckCommand = async (ctx: CliContext, args: CheckArgs): Promise<number> => {
   const format = checkFormat(args);

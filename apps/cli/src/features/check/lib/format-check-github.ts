@@ -1,5 +1,5 @@
 import type { CheckReport } from "@arch/rules";
-import type { Evidence, Violation } from "@arch/schema";
+import { type Cases, type Evidence, type Violation, match } from "@arch/schema";
 import { plural } from "@/shared/lib/format.ts";
 
 const MAX_ANNOTATIONS_PER_VIOLATION = 10;
@@ -28,16 +28,15 @@ export const annotation = ({ level, title, message, file, line }: Annotation): s
   return `::${level} ${properties}::${escapeData(message)}`;
 };
 
-const locationOf = (evidence: Evidence): Pick<Annotation, "file" | "line"> => {
-  switch (evidence.kind) {
-    case "edge":
-      return { file: evidence.file, line: evidence.line };
-    case "file":
-      return { file: evidence.file };
-    case "spec":
-      return { file: SPEC_FILE };
-  }
+type Location = Pick<Annotation, "file" | "line">;
+
+const LOCATIONS: Cases<"kind", Evidence, Location> = {
+  edge: (evidence) => ({ file: evidence.file, line: evidence.line }),
+  file: (evidence) => ({ file: evidence.file }),
+  spec: () => ({ file: SPEC_FILE }),
 };
+
+const locationOf = (evidence: Evidence): Location => match(evidence, "kind", LOCATIONS);
 
 const violationAnnotations = (violation: Violation): string[] => {
   const located = new Map(
@@ -60,35 +59,38 @@ const violationAnnotations = (violation: Violation): string[] => {
   );
 };
 
-export const formatCheckGithub = (report: CheckReport): string => {
-  switch (report.status) {
-    case "invalid":
-      return `${report.problems
-        .map((problem) =>
-          annotation({
-            level: "error",
-            title: "arch: invalid project",
-            message: `${problem}. ${report.hint}`,
-          }),
-        )
-        .join("\n")}\n`;
-    case "stale": {
-      const files = [...report.stale.changed, ...report.stale.added, ...report.stale.deleted];
-      const lines = files.map((file) =>
+const ruleLines = (report: Extract<CheckReport, { violations: unknown }>): string => {
+  const lines = report.violations.flatMap(violationAnnotations);
+  const summary = `arch: ${plural(report.errors, "violation")}, ${plural(report.warnings, "warning")}`;
+  return `${[...lines, summary].join("\n")}\n`;
+};
+
+const GITHUB_OUTPUT: Cases<"status", CheckReport, string> = {
+  invalid: (report) =>
+    `${report.problems
+      .map((problem) =>
         annotation({
           level: "error",
-          title: "arch: stale facts",
-          message: `changed since the last arch scan. ${report.hint}`,
-          file,
+          title: "arch: invalid project",
+          message: `${problem}. ${report.hint}`,
         }),
-      );
-      return `${[...lines, `arch: facts are stale for ${plural(files.length, "file")}. ${report.hint}`].join("\n")}\n`;
-    }
-    case "clean":
-    case "violations": {
-      const lines = report.violations.flatMap(violationAnnotations);
-      const summary = `arch: ${plural(report.errors, "violation")}, ${plural(report.warnings, "warning")}`;
-      return `${[...lines, summary].join("\n")}\n`;
-    }
-  }
+      )
+      .join("\n")}\n`,
+  stale: (report) => {
+    const files = [...report.stale.changed, ...report.stale.added, ...report.stale.deleted];
+    const lines = files.map((file) =>
+      annotation({
+        level: "error",
+        title: "arch: stale facts",
+        message: `changed since the last arch scan. ${report.hint}`,
+        file,
+      }),
+    );
+    return `${[...lines, `arch: facts are stale for ${plural(files.length, "file")}. ${report.hint}`].join("\n")}\n`;
+  },
+  clean: ruleLines,
+  violations: ruleLines,
 };
+
+export const formatCheckGithub = (report: CheckReport): string =>
+  match(report, "status", GITHUB_OUTPUT);

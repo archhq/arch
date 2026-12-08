@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import { MCP_SERVER_NAME } from "@arch/mcp";
-import type { AgentEvent } from "@arch/schema";
+import { type AgentEvent, type Cases, match } from "@arch/schema";
 
 type Block = { type: string; text?: string; name?: string; input?: Record<string, unknown> };
 type Line =
@@ -39,23 +39,20 @@ const claudeUsage = (u: ClaudeUsage) => ({
 
 const short = (s: string, n = 80) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
-function describeTool(block: Block): string | undefined {
-  const i = block.input ?? {};
-  switch (block.name) {
-    case "Read":
-      return typeof i.file_path === "string" ? `reading ${basename(i.file_path)}` : undefined;
-    case "Grep":
-      return typeof i.pattern === "string"
-        ? `searching ${short(JSON.stringify(i.pattern), 40)}`
-        : undefined;
-    case "Glob":
-      return typeof i.pattern === "string" ? `listing ${i.pattern}` : undefined;
-    case "Bash":
-      return typeof i.command === "string" ? `running ${short(i.command, 60)}` : undefined;
-    default:
-      return undefined;
-  }
-}
+type ToolInput = Record<string, unknown>;
+
+const TOOL_DESCRIPTIONS: Record<string, (input: ToolInput) => string | undefined> = {
+  Read: (i) => (typeof i.file_path === "string" ? `reading ${basename(i.file_path)}` : undefined),
+  Grep: (i) =>
+    typeof i.pattern === "string" ? `searching ${short(JSON.stringify(i.pattern), 40)}` : undefined,
+  Glob: (i) => (typeof i.pattern === "string" ? `listing ${i.pattern}` : undefined),
+  Bash: (i) => (typeof i.command === "string" ? `running ${short(i.command, 60)}` : undefined),
+};
+
+const describeTool = (block: Block): string | undefined =>
+  Object.hasOwn(TOOL_DESCRIPTIONS, block.name ?? "")
+    ? TOOL_DESCRIPTIONS[block.name!]!(block.input ?? {})
+    : undefined;
 
 const USAGE_LIMIT = /usage limit|rate limit|limit reached|too many requests|overloaded/i;
 const NOT_LOGGED_IN =
@@ -66,6 +63,78 @@ export const createClaudeStreamParser = (loginHint: string) => {
   const perMessage = new Map<string, ReturnType<typeof claudeUsage>>();
   const stderr: string[] = [];
 
+  const systemEvents = (d: Extract<Line, { type: "system" }>): AgentEvent[] => {
+    if (d.subtype !== "init") return [];
+    const out: AgentEvent[] = [];
+    if (d.session_id) out.push({ type: "session", id: d.session_id });
+    const server = d.mcp_servers?.find((mcp_server) => mcp_server.name === MCP_SERVER_NAME);
+    if (server && server.status !== "connected") {
+      out.push({
+        type: "error",
+        message: `${MCP_SERVER_NAME} MCP server did not start (status: ${server.status})`,
+      });
+    }
+    return out;
+  };
+
+  const usageEvents = (d: Extract<Line, { type: "assistant" }>): AgentEvent[] => {
+    if (!d.message?.usage) return [];
+    perMessage.set(d.message.id ?? `m${perMessage.size}`, claudeUsage(d.message.usage));
+    const total = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 };
+    for (const m of perMessage.values()) {
+      total.inputTokens += m.inputTokens;
+      total.outputTokens += m.outputTokens;
+      total.cachedInputTokens += m.cachedInputTokens;
+    }
+    return [{ type: "usage", partial: true, ...total }];
+  };
+
+  const blockEvents = (block: Block): AgentEvent[] => {
+    if (block.type === "tool_use" && block.name) {
+      const text = describeTool(block);
+      return [
+        { type: "tool", name: block.name },
+        ...(text ? [{ type: "progress" as const, text }] : []),
+      ];
+    }
+    if (block.type === "text" && block.text?.trim()) {
+      return [{ type: "progress", text: short(block.text.trim().split("\n")[0]!) }];
+    }
+    return [];
+  };
+
+  const rateLimitEvents = (d: Extract<Line, { type: "rate_limit_event" }>): AgentEvent[] => {
+    const info = d.rate_limit_info;
+    if (info?.status !== "rejected") return [];
+    const agentEvent: AgentEvent = { type: "rate-limited" };
+    if (info.resetsAt) agentEvent.retryAfterMs = Math.max(0, info.resetsAt * 1000 - Date.now());
+    return [agentEvent];
+  };
+
+  const resultOutcome = (d: Extract<Line, { type: "result" }>): AgentEvent[] => {
+    if (!d.is_error && d.subtype === "success") {
+      return d.result === undefined ? [] : [{ type: "message", text: d.result }];
+    }
+    const msg = d.result ?? d.subtype;
+    if (USAGE_LIMIT.test(msg)) return [{ type: "rate-limited" }];
+    if (NOT_LOGGED_IN.test(msg)) return [{ type: "error", message: `${msg} (${loginHint})` }];
+    return [{ type: "error", message: `claude: ${msg}` }];
+  };
+
+  const LINE_EVENTS: Cases<"type", Line, AgentEvent[]> = {
+    system: systemEvents,
+    assistant: (d) => [...usageEvents(d), ...(d.message?.content ?? []).flatMap(blockEvents)],
+    user: () => [],
+    rate_limit_event: rateLimitEvents,
+    result: (d) => {
+      gotResult = true;
+      return [
+        ...(d.usage ? [{ type: "usage" as const, ...claudeUsage(d.usage) }] : []),
+        ...resultOutcome(d),
+      ];
+    },
+  };
+
   const line = (raw: string): AgentEvent[] => {
     let d: Line;
     try {
@@ -73,70 +142,7 @@ export const createClaudeStreamParser = (loginHint: string) => {
     } catch {
       return [];
     }
-    const out: AgentEvent[] = [];
-    switch (d.type) {
-      case "system":
-        if (d.subtype === "init") {
-          if (d.session_id) out.push({ type: "session", id: d.session_id });
-          const server = d.mcp_servers?.find((mcp_server) => mcp_server.name === MCP_SERVER_NAME);
-          if (server && server.status !== "connected") {
-            out.push({
-              type: "error",
-              message: `${MCP_SERVER_NAME} MCP server did not start (status: ${server.status})`,
-            });
-          }
-        }
-        break;
-      case "assistant":
-        if (d.message?.usage) {
-          perMessage.set(d.message.id ?? `m${perMessage.size}`, claudeUsage(d.message.usage));
-          const total = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 };
-          for (const m of perMessage.values()) {
-            total.inputTokens += m.inputTokens;
-            total.outputTokens += m.outputTokens;
-            total.cachedInputTokens += m.cachedInputTokens;
-          }
-          out.push({ type: "usage", partial: true, ...total });
-        }
-        for (const block of d.message?.content ?? []) {
-          if (block.type === "tool_use" && block.name) {
-            out.push({ type: "tool", name: block.name });
-            const text = describeTool(block);
-            if (text) out.push({ type: "progress", text });
-          } else if (block.type === "text" && block.text?.trim()) {
-            out.push({ type: "progress", text: short(block.text.trim().split("\n")[0]!) });
-          }
-        }
-        break;
-      case "rate_limit_event": {
-        const info = d.rate_limit_info;
-        if (info?.status === "rejected") {
-          const agentEvent: AgentEvent = { type: "rate-limited" };
-          if (info.resetsAt)
-            agentEvent.retryAfterMs = Math.max(0, info.resetsAt * 1000 - Date.now());
-          out.push(agentEvent);
-        }
-        break;
-      }
-      case "result": {
-        gotResult = true;
-        const u = d.usage;
-        if (u) {
-          out.push({ type: "usage", ...claudeUsage(u) });
-        }
-        if (d.is_error || d.subtype !== "success") {
-          const msg = d.result ?? d.subtype;
-          if (USAGE_LIMIT.test(msg)) out.push({ type: "rate-limited" });
-          else if (NOT_LOGGED_IN.test(msg))
-            out.push({ type: "error", message: `${msg} (${loginHint})` });
-          else out.push({ type: "error", message: `claude: ${msg}` });
-        } else if (d.result !== undefined) {
-          out.push({ type: "message", text: d.result });
-        }
-        break;
-      }
-    }
-    return out;
+    return Object.hasOwn(LINE_EVENTS, d.type) ? match(d, "type", LINE_EVENTS) : [];
   };
 
   const exit = (code: number, timedOut: boolean): AgentEvent[] => {

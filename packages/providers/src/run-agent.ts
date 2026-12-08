@@ -1,4 +1,12 @@
-import { type AgentEvent, type AgentTask, addUsage, emptyUsage } from "@arch/schema";
+import {
+  type AgentEvent,
+  type AgentTask,
+  type Cases,
+  addUsage,
+  emptyUsage,
+  ignore,
+  match,
+} from "@arch/schema";
 import type { ProviderAdapter } from "./adapter.ts";
 
 export type AgentOutcome = {
@@ -39,33 +47,34 @@ export async function runAgent(
   };
   let running = emptyUsage();
   let final: ReturnType<typeof emptyUsage> | undefined;
+  const record: Cases<"type", AgentEvent, void> = {
+    message: (event) => {
+      outcome.message = event.text;
+    },
+    usage: (event) => {
+      if (event.partial) running = { ...emptyUsage(), ...countedTokens(event) };
+      else final = addUsage(final ?? emptyUsage(), event);
+    },
+    "rate-limited": (event) => {
+      outcome.rateLimited =
+        event.retryAfterMs === undefined ? {} : { retryAfterMs: event.retryAfterMs };
+    },
+    session: (event) => {
+      outcome.sessionId = event.id;
+    },
+    error: (event) => {
+      outcome.errors.push(event.message);
+    },
+    done: (event) => {
+      outcome.exitCode = event.exitCode;
+    },
+    progress: ignore,
+    tool: ignore,
+  };
   try {
     for await (const event of agent.run(task, signal)) {
       onEvent?.(event);
-      switch (event.type) {
-        case "message":
-          outcome.message = event.text;
-          break;
-        case "usage":
-          if (event.partial) running = { ...emptyUsage(), ...countedTokens(event) };
-          else final = addUsage(final ?? emptyUsage(), event);
-          break;
-        case "rate-limited":
-          outcome.rateLimited =
-            event.retryAfterMs === undefined ? {} : { retryAfterMs: event.retryAfterMs };
-          break;
-        case "session":
-          outcome.sessionId = event.id;
-          break;
-        case "error":
-          outcome.errors.push(event.message);
-          break;
-        case "done":
-          outcome.exitCode = event.exitCode;
-          break;
-        default:
-          break;
-      }
+      match(event, "type", record);
     }
   } catch (error) {
     outcome.errors.push((error as Error).message);

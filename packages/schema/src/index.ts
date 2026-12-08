@@ -5,6 +5,7 @@ export * from "./format-issues.ts";
 export * from "./ids.ts";
 export * from "./json-schema.ts";
 export * from "./mapping.ts";
+export * from "./match.ts";
 export * from "./names.ts";
 export * from "./patch.ts";
 export * from "./plan.ts";

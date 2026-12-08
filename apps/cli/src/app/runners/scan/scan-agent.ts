@@ -1,23 +1,25 @@
 import type { BatchRun, RunBatch } from "@arch/facts";
 import { createScanHandlers, startSessionHost } from "@arch/mcp";
 import { runAgent } from "@arch/providers";
-import type { AgentEvent, ProviderProfile } from "@arch/schema";
+import { type AgentEvent, type Cases, type ProviderProfile, ignore, match } from "@arch/schema";
 import { sessionsPath } from "@arch/store";
 import { adapterFor } from "@/features/provider-setup/lib/adapter-for.ts";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
 
 export const SCAN_TIMEOUT_MS = 10 * 60_000;
 
-const activityOf = (event: AgentEvent): string | undefined => {
-  switch (event.type) {
-    case "tool":
-      return event.name.replace(/^mcp__arch__/, "");
-    case "progress":
-      return event.text.split("\n")[0];
-    default:
-      return undefined;
-  }
+const ACTIVITY: Cases<"type", AgentEvent, string | undefined> = {
+  tool: (event) => event.name.replace(/^mcp__arch__/, ""),
+  progress: (event) => event.text.split("\n")[0],
+  message: ignore,
+  usage: ignore,
+  "rate-limited": ignore,
+  session: ignore,
+  error: ignore,
+  done: ignore,
 };
+
+const activityOf = (event: AgentEvent): string | undefined => match(event, "type", ACTIVITY);
 
 export const createScanAgent = (
   ctx: CliContext,

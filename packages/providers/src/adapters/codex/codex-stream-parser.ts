@@ -40,6 +40,66 @@ export const createCodexStreamParser = (loginHint: string) => {
     return { type: "error", message: `codex: ${msg}` };
   };
 
+  const startedEvents = (item: Item | undefined): AgentEvent[] => {
+    if (item?.type === "command_execution" && item.command) {
+      return [
+        { type: "tool", name: "shell" },
+        { type: "progress", text: `running ${short(item.command)}` },
+      ];
+    }
+    if (item?.type === "mcp_tool_call") {
+      return [
+        { type: "tool", name: `mcp__${item.server ?? "unknown"}__${item.tool ?? "unknown"}` },
+      ];
+    }
+    return [];
+  };
+
+  const completedEvents = (item: Item | undefined): AgentEvent[] => {
+    if (item?.type === "agent_message" && item.text !== undefined) {
+      lastMessage = item.text;
+      const first = item.text.trim().split("\n")[0];
+      return first ? [{ type: "progress", text: short(first, 80) }] : [];
+    }
+    if (item?.type === "mcp_tool_call" && item.status === "failed" && item.error?.message) {
+      return [{ type: "progress", text: `${item.tool} failed: ${short(item.error.message)}` }];
+    }
+    return [];
+  };
+
+  const turnCompletedEvents = (d: Line): AgentEvent[] => {
+    sawCompleted = true;
+    const u = d.usage;
+    const usage: AgentEvent[] = u
+      ? [
+          {
+            type: "usage",
+            inputTokens: Math.max(0, (u.input_tokens ?? 0) - (u.cached_input_tokens ?? 0)),
+            outputTokens: (u.output_tokens ?? 0) + (u.reasoning_output_tokens ?? 0),
+            cachedInputTokens: u.cached_input_tokens ?? 0,
+          },
+        ]
+      : [];
+    return [
+      ...usage,
+      ...(lastMessage === undefined ? [] : [{ type: "message" as const, text: lastMessage }]),
+    ];
+  };
+
+  const failure = (message: string): AgentEvent[] => {
+    failed = true;
+    return [classify(message)];
+  };
+
+  const LINE_EVENTS: Record<string, (d: Line) => AgentEvent[]> = {
+    "thread.started": (d) => (d.thread_id ? [{ type: "session", id: d.thread_id }] : []),
+    "item.started": (d) => startedEvents(d.item),
+    "item.completed": (d) => completedEvents(d.item),
+    "turn.completed": turnCompletedEvents,
+    "turn.failed": (d) => failure(d.error?.message ?? "turn failed"),
+    error: (d) => failure(d.message ?? d.error?.message ?? "unknown error"),
+  };
+
   const line = (raw: string): AgentEvent[] => {
     let d: Line;
     try {
@@ -47,61 +107,8 @@ export const createCodexStreamParser = (loginHint: string) => {
     } catch {
       return [];
     }
-    const out: AgentEvent[] = [];
-    const item = d.item;
-    switch (d.type) {
-      case "thread.started":
-        if (d.thread_id) out.push({ type: "session", id: d.thread_id });
-        break;
-      case "item.started":
-        if (item?.type === "command_execution" && item.command) {
-          out.push(
-            { type: "tool", name: "shell" },
-            { type: "progress", text: `running ${short(item.command)}` },
-          );
-        } else if (item?.type === "mcp_tool_call") {
-          out.push({
-            type: "tool",
-            name: `mcp__${item.server ?? "unknown"}__${item.tool ?? "unknown"}`,
-          });
-        }
-        break;
-      case "item.completed":
-        if (item?.type === "agent_message" && item.text !== undefined) {
-          lastMessage = item.text;
-          const first = item.text.trim().split("\n")[0];
-          if (first) out.push({ type: "progress", text: short(first, 80) });
-        } else if (
-          item?.type === "mcp_tool_call" &&
-          item.status === "failed" &&
-          item.error?.message
-        ) {
-          out.push({ type: "progress", text: `${item.tool} failed: ${short(item.error.message)}` });
-        }
-        break;
-      case "turn.completed": {
-        sawCompleted = true;
-        const u = d.usage;
-        if (u)
-          out.push({
-            type: "usage",
-            inputTokens: Math.max(0, (u.input_tokens ?? 0) - (u.cached_input_tokens ?? 0)),
-            outputTokens: (u.output_tokens ?? 0) + (u.reasoning_output_tokens ?? 0),
-            cachedInputTokens: u.cached_input_tokens ?? 0,
-          });
-        if (lastMessage !== undefined) out.push({ type: "message", text: lastMessage });
-        break;
-      }
-      case "turn.failed":
-        failed = true;
-        out.push(classify(d.error?.message ?? "turn failed"));
-        break;
-      case "error":
-        failed = true;
-        out.push(classify(d.message ?? d.error?.message ?? "unknown error"));
-        break;
-    }
-    return out;
+    const type = d.type ?? "";
+    return Object.hasOwn(LINE_EVENTS, type) ? LINE_EVENTS[type]!(d) : [];
   };
 
   const exit = (code: number, timedOut: boolean): AgentEvent[] => {

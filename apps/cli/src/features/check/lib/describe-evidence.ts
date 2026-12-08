@@ -1,12 +1,10 @@
-import type { Evidence } from "@arch/schema";
+import { type Cases, type Evidence, match } from "@arch/schema";
 
-export const describeEvidence = (evidence: Evidence): string => {
-  switch (evidence.kind) {
-    case "edge":
-      return `${evidence.file}:${evidence.line}  ${evidence.text.trim()}`;
-    case "file":
-      return evidence.file;
-    case "spec":
-      return `arch/spec.js ${evidence.path}`;
-  }
+const DESCRIPTIONS: Cases<"kind", Evidence, string> = {
+  edge: (evidence) => `${evidence.file}:${evidence.line}  ${evidence.text.trim()}`,
+  file: (evidence) => evidence.file,
+  spec: (evidence) => `arch/spec.js ${evidence.path}`,
 };
+
+export const describeEvidence = (evidence: Evidence): string =>
+  match(evidence, "kind", DESCRIPTIONS);

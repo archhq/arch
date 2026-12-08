@@ -1,3 +1,4 @@
+import { type Cases, ignore, match } from "@arch/schema";
 import { Box, Text } from "ink";
 import { useState } from "react";
 import { useReviewKeys } from "@/features/init/hooks/use-review-keys.ts";
@@ -23,30 +24,21 @@ export const InitReviewView = ({ rows, onDecide }: Props) => {
   const visible = Math.max(1, height - CHROME_ROWS);
   const maxOffset = Math.max(0, rows.length - visible);
 
-  const act = (action: ReviewAction) => {
-    switch (action.type) {
-      case "write":
-        return onDecide({ kind: "write" });
-      case "discard":
-        return onDecide({ kind: "discard" });
-      case "refine":
-        return setMode("feedback");
-      case "back":
-        return setMode("review");
-      case "scroll":
-        return setOffset((current) => Math.min(maxOffset, Math.max(0, current + action.by)));
-      case "type":
-        return setFeedback((current) => current + action.text);
-      case "erase":
-        return setFeedback((current) => current.slice(0, -1));
-      case "send":
-        return feedback.trim() === ""
-          ? undefined
-          : onDecide({ kind: "refine", feedback: feedback.trim() });
-      case "none":
-        return undefined;
-    }
+  const handlers: Cases<"type", ReviewAction, void> = {
+    write: () => onDecide({ kind: "write" }),
+    discard: () => onDecide({ kind: "discard" }),
+    refine: () => setMode("feedback"),
+    back: () => setMode("review"),
+    scroll: (action) =>
+      setOffset((current) => Math.min(maxOffset, Math.max(0, current + action.by))),
+    type: (action) => setFeedback((current) => current + action.text),
+    erase: () => setFeedback((current) => current.slice(0, -1)),
+    send: () => {
+      if (feedback.trim() !== "") onDecide({ kind: "refine", feedback: feedback.trim() });
+    },
+    none: ignore,
   };
+  const act = (action: ReviewAction) => match(action, "type", handlers);
   useReviewKeys(mode, act);
 
   const shown = rows.slice(offset, offset + visible);

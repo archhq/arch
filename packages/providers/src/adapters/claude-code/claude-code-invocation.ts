@@ -20,18 +20,14 @@ const ALWAYS_DISALLOWED = ["NotebookEdit", "WebFetch", "WebSearch", "Task", "Tod
 const WRITE_TOOLS = ["Edit", "Write"];
 const READ_TOOLS = ["Read", "Grep", "Glob"];
 
-export const claudeToolsFor = (access: AgentAccess): string[] => {
-  switch (access) {
-    case "none":
-      return [];
-    case "read":
-      return READ_TOOLS;
-    case "shell":
-      return [...READ_TOOLS, "Bash"];
-    case "write":
-      return [...READ_TOOLS, ...WRITE_TOOLS, "Bash"];
-  }
+const TOOLS_BY_ACCESS: Record<AgentAccess, string[]> = {
+  none: [],
+  read: READ_TOOLS,
+  shell: [...READ_TOOLS, "Bash"],
+  write: [...READ_TOOLS, ...WRITE_TOOLS, "Bash"],
 };
+
+export const claudeToolsFor = (access: AgentAccess): string[] => TOOLS_BY_ACCESS[access];
 
 export type Invocation = {
   command: string;
