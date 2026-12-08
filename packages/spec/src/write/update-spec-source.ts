@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Spec } from "@arch/schema";
 import { generateCode, parseModule } from "magicast";
 import { formatDataSource } from "./format-spec-source.ts";
+import { tidyReprint } from "./tidy-reprint.ts";
 
 export type SpecSourceUpdate =
   | { mode: "edited"; source: string }
@@ -114,7 +115,7 @@ export const updateSpecSource = (source: string, before: Spec, after: Spec): Spe
     const target = specObjectOf(module);
     if (!target) return regenerateSpecSource(after);
     syncObject(target, before as unknown as Node, after as unknown as Node);
-    return { mode: "edited", source: generateCode(module).code };
+    return { mode: "edited", source: tidyReprint(source, generateCode(module).code) };
   } catch {
     return regenerateSpecSource(after);
   }

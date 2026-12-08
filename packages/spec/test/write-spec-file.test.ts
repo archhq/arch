@@ -99,6 +99,28 @@ describe("writeSpecFile", () => {
     expect(source.split("\n").slice(0, 20)).toEqual(untouched);
   });
 
+  it("adds no blank lines of its own and keeps the user's blank lines and final newline", async () => {
+    const original = `export default ${JSON.stringify(discordPokerSpec, null, 2)};\n`.replace(
+      '  "modules": {',
+      '\n  "modules": {',
+    );
+    dir = createSpecDir(original);
+    const result = applyPatch(
+      poker,
+      patchOf({ op: "setDeps", module: "poker", consumes: ["TableRepo"] }),
+    );
+    if (!result.ok) throw new Error("patch failed");
+
+    await writeSpecFile(dir.specPath, poker, result.spec);
+    const source = readFileSync(dir.specPath, "utf8");
+    const blanks = (text: string) => text.split("\n").filter((line) => line.trim() === "").length;
+
+    expect(source.endsWith("};\n")).toBe(true);
+    expect(blanks(source)).toBe(blanks(original));
+    expect(source).toContain('\n\n  "modules": {');
+    expect(source.split("\n").length).toBe(original.split("\n").length + 1);
+  });
+
   it("edits a spec wrapped in a call, and regenerates with a warning when the export is not a literal", () => {
     const after = { ...poker, name: "renamed" };
 
