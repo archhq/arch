@@ -3,17 +3,21 @@ import type { ToolReply } from "./define-tool.ts";
 import type { ProposeSpecInput } from "./propose-spec-tool.ts";
 import type { ToolHandlers } from "./registry.ts";
 
+type ProposalSubject = { subject?: "spec" | "patch"; tool?: "propose_spec" | "propose_spec_patch" };
+
 export type ProposalOutcome =
-  | { kind: "accepted"; notes: string[] }
-  | { kind: "rejected"; issues: string[] }
+  | ({ kind: "accepted"; notes: string[] } & ProposalSubject)
+  | ({ kind: "rejected"; issues: string[] } & ProposalSubject)
   | { kind: "exhausted" };
 
 const REPLIES: Cases<"kind", ProposalOutcome, ToolReply> = {
   accepted: (outcome) => ({
-    text: ["The spec is accepted. You are done.", ...outcome.notes].join("\n"),
+    text: [`The ${outcome.subject ?? "spec"} is accepted. You are done.`, ...outcome.notes].join(
+      "\n",
+    ),
   }),
   rejected: (outcome) => ({
-    text: `The spec is rejected. Fix these and call propose_spec again:\n- ${outcome.issues.join("\n- ")}`,
+    text: `The ${outcome.subject ?? "spec"} is rejected. Fix these and call ${outcome.tool ?? "propose_spec"} again:\n- ${outcome.issues.join("\n- ")}`,
     isError: true,
   }),
   exhausted: () => ({

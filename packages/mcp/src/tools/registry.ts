@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { ToolReply } from "./define-tool.ts";
+import { askUserTool, checkRulesTool, getFactsTool, proposeSpecPatchTool } from "./edit-tools.ts";
 import { getSpecTool } from "./get-spec-tool.ts";
 import { proposeSpecTool } from "./propose-spec-tool.ts";
 import { reportEdgesTool } from "./report-edges-tool.ts";
@@ -8,6 +9,10 @@ export const TOOLS = {
   get_spec: getSpecTool,
   report_edges: reportEdgesTool,
   propose_spec: proposeSpecTool,
+  get_facts: getFactsTool,
+  check_rules: checkRulesTool,
+  propose_spec_patch: proposeSpecPatchTool,
+  ask_user: askUserTool,
 } as const;
 
 export type ToolName = keyof typeof TOOLS;

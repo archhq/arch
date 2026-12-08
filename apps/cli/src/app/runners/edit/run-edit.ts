@@ -1,0 +1,165 @@
+import { buildEditPrompt, checkFreshness, readFacts, readProjectSources } from "@arch/facts";
+import type { AskUserInput } from "@arch/mcp";
+import { checkRules } from "@arch/rules";
+import type { Patch, ProviderProfile } from "@arch/schema";
+import { findProjectRoot, projectPaths, writeSpecFile } from "@arch/spec";
+import type { CliContext } from "@/shared/lib/cli-context.ts";
+import { colors } from "@/shared/lib/colors.ts";
+import { CliError, EXIT } from "@/shared/lib/errors.ts";
+import { plural } from "@/shared/lib/format.ts";
+import { type EditRow, editReviewRows } from "@/features/edit/lib/edit-review-rows.ts";
+import type { EditDecision } from "@/features/edit/model/edit-decision.ts";
+import { viewNotice } from "@/features/graph/lib/view-notice.ts";
+import { loadProjectConfig, loadProjectSpec } from "@/app/runners/project/load-project.ts";
+import { roleProvider } from "@/app/runners/scan/role-provider.ts";
+import type { EditState } from "./edit-ports.ts";
+import { type EditRecord, openEditRecord } from "./edit-record.ts";
+import { type PatchOutcome, proposePatch } from "./propose-patch.ts";
+
+export type EditArgs = { prompt?: string; yes?: boolean };
+
+const promptOf = (args: EditArgs): string => {
+  const prompt = args.prompt?.trim();
+  if (prompt) return prompt;
+  throw new CliError("arch: say what to change", {
+    exitCode: EXIT.usage,
+    hint: 'For example: arch edit "move storage behind a TableRepo contract"',
+  });
+};
+
+const decide = async (
+  ctx: CliContext,
+  rows: EditRow[],
+  args: EditArgs,
+): Promise<EditDecision | undefined> => {
+  if (ctx.interactive) {
+    const { launchEditReview } = await import("@/app/runners/edit/launch-edit.tsx");
+    return launchEditReview(rows);
+  }
+  ctx.out(`${rows.map((row) => row.text).join("\n")}\n`);
+  return args.yes ? { kind: "apply" } : undefined;
+};
+
+const askUser =
+  (ctx: CliContext) =>
+  async (input: AskUserInput): Promise<string | undefined> => {
+    if (!ctx.interactive) return undefined;
+    const { launchQuestion } = await import("@/app/runners/edit/launch-edit.tsx");
+    return launchQuestion(input);
+  };
+
+const editState = async (ctx: CliContext) => {
+  const paths = projectPaths(findProjectRoot(ctx.cwd));
+  const config = await loadProjectConfig(paths);
+  const spec = await loadProjectSpec(paths);
+  const facts = readFacts(paths.factsPath);
+  if (facts.kind !== "ok") {
+    const notice = viewNotice(facts, undefined);
+    if (notice) ctx.err(`${notice}\n`);
+    return { paths, config, state: { spec, unmapped: config.unmapped } satisfies EditState };
+  }
+  const notice = viewNotice(
+    facts,
+    checkFreshness(facts.facts, readProjectSources(paths.root, config).files),
+  );
+  if (notice) ctx.err(`${notice}\n`);
+  const result = checkRules({ spec, facts: facts.facts, unmapped: config.unmapped });
+  return {
+    paths,
+    config,
+    state: { spec, facts: facts.facts, result, unmapped: config.unmapped } satisfies EditState,
+  };
+};
+
+const runAndRecord = async (
+  record: EditRecord,
+  profile: ProviderProfile,
+  run: () => Promise<PatchOutcome>,
+): Promise<PatchOutcome & { runId: string }> => {
+  const runId = await record.run(profile);
+  const outcome = await run();
+  await record.finish(runId, outcome.agent, outcome.accepted !== undefined);
+  if (outcome.accepted) return { ...outcome, runId };
+  throw new CliError(
+    `arch: the edit agent did not propose a valid patch after ${plural(outcome.attempts, "attempt")}`,
+    {
+      hint:
+        outcome.issues.length > 0
+          ? `Last problems:\n- ${outcome.issues.join("\n- ")}`
+          : "Try again with a more specific request, or edit arch/spec.js by hand.",
+    },
+  );
+};
+
+export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<number> => {
+  const request = promptOf(args);
+  const { paths, config, state } = await editState(ctx);
+  const editor = roleProvider(ctx, "edit", config);
+  const base = {
+    request,
+    modules: Object.entries(state.spec.modules).map(
+      ([name, module]) => `${name} (${module.layer}) ${module.path}`,
+    ),
+    violations: (state.result?.violations ?? []).map(
+      (violation) => `${violation.rule}: ${violation.message}`,
+    ),
+  };
+  const record = openEditRecord(paths.root, ctx.now);
+  try {
+    const ask = askUser(ctx);
+    const propose = (prompt: string) => () =>
+      proposePatch(ctx, {
+        profile: editor,
+        root: paths.root,
+        specPath: paths.specPath,
+        prompt,
+        state,
+        ask,
+      });
+    ctx.err(`Editing the spec with ${editor.name}…\n`);
+    let outcome = await runAndRecord(record, editor, propose(buildEditPrompt(base)));
+    for (;;) {
+      const accepted = outcome.accepted!;
+      const proposalId = await record.propose(
+        outcome.runId,
+        request,
+        accepted.patch,
+        accepted.impact,
+      );
+      const decision = await decide(ctx, editReviewRows(accepted.patch, accepted.impact), args);
+      if (decision === undefined) {
+        ctx.err(
+          'Nothing written. Run arch edit --yes "…" to apply it, or arch edit in a terminal to review it.\n',
+        );
+        return EXIT.error;
+      }
+      if (decision.kind === "discard") {
+        await record.decide(proposalId, "rejected");
+        ctx.err("Discarded; arch/spec.js is unchanged.\n");
+        return EXIT.cancelled;
+      }
+      if (decision.kind === "apply") {
+        const written = await writeSpecFile(paths.specPath, state.spec, accepted.after);
+        await record.decide(proposalId, "approved");
+        if (written.mode === "regenerated")
+          ctx.err(`${colors(ctx.color).yellow("!")} ${written.warning}\n`);
+        ctx.out(
+          `${colors(ctx.color).green("✓")} Updated arch/spec.js: ${accepted.impact.summary}. Review the diff, then run arch check.\n`,
+        );
+        return EXIT.ok;
+      }
+      await record.decide(proposalId, "superseded");
+      ctx.err(`Changing the patch with ${editor.name}…\n`);
+      const prompt = buildEditPrompt({
+        ...base,
+        previous: patchText(accepted.patch),
+        feedback: decision.feedback,
+      });
+      outcome = await runAndRecord(record, editor, propose(prompt));
+    }
+  } finally {
+    record.close();
+  }
+};
+
+const patchText = (patch: Patch): string => JSON.stringify(patch, null, 2);
