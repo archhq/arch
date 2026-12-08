@@ -8,6 +8,7 @@ import {
 } from "@arch/testkit";
 import { describe, expect, it } from "vitest";
 import { specImpact } from "../src/index.ts";
+import { factsOf, flatSpec } from "./fixture.ts";
 
 const HASH = `sha256:${"0".repeat(64)}`;
 const sources = Object.entries(withDeliberateViolation(discordPokerRepo)).filter(([path]) =>
@@ -140,5 +141,59 @@ describe("specImpact on discord-poker with the deliberate violation", () => {
       modules: { added: ["bots"] },
       summary: "no facts yet, so no violations or files, 1 module changed",
     });
+  });
+});
+
+describe("specImpact on a small flat spec", () => {
+  it("adds a module for unmapped files, lists only new evidence, and skips spec evidence", () => {
+    const before = flatSpec(["a", "b", "c"], {
+      rules: [{ id: "small", maxDeps: { max: 1, of: "a" } }],
+    });
+    const flatFacts = factsOf([
+      { from: "src/a/x.ts", to: "src/b/x.ts", line: 1 },
+      { from: "src/a/x.ts", to: "src/c/x.ts", line: 2 },
+      { from: "src/a/x.ts", to: "src/d/y.ts", line: 3 },
+    ]);
+    const result = applyPatch(
+      before,
+      Patch.parse({
+        rationale: "d becomes a module",
+        ops: [
+          { op: "addModule", name: "d", layer: "core", path: "src/d" },
+          { op: "addFlow", name: "talk", steps: ["b → c: hello"] },
+        ],
+      }),
+    );
+    if (!result.ok) throw new Error("patch failed");
+
+    const impact = specImpact({ before, after: result.spec, facts: flatFacts, unmapped: "warn" });
+
+    expect(impact.files).toEqual([
+      {
+        file: "src/a/x.ts",
+        from: "a",
+        to: "a",
+        reasons: [expect.stringMatching(/^breaks small: /)],
+      },
+      { file: "src/d/y.ts", to: "d", reasons: ["now belongs to d"] },
+    ]);
+    expect(impact.violations.added.map((violation) => violation.rule).sort()).toEqual([
+      "flows",
+      "small",
+    ]);
+    expect(impact.summary).toBe("+2 violations, 2 resolved, 2 files to change, 1 module changed");
+  });
+
+  it("reports a removed module as removed, not renamed", () => {
+    const before = flatSpec(["a", "b"]);
+    const result = applyPatch(
+      before,
+      Patch.parse({ rationale: "r", ops: [{ op: "removeModule", name: "b" }] }),
+    );
+    if (!result.ok) throw new Error("patch failed");
+
+    const impact = specImpact({ before, after: result.spec, unmapped: "warn" });
+
+    expect(impact.modules).toMatchObject({ removed: ["b"], renamed: [], added: [] });
   });
 });
