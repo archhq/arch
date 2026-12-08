@@ -1,4 +1,5 @@
 export * from "./diff/diff-graphs.ts";
+export * from "./flows/layout-sequence.ts";
 export * from "./layout/directions.ts";
 export * from "./layout/layout-graph.ts";
 export * from "./layout/order-in-layer.ts";

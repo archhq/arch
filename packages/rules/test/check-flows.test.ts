@@ -11,14 +11,25 @@ describe("flows", () => {
   it("marks each step by what backs it", () => {
     const linked = new Set(["ws→session"]);
 
-    expect(stepEvidence(spec, linked, "client → ws: act(tableId, move)")).toBe("runtime");
-    expect(stepEvidence(spec, linked, "ws → session: act")).toBe("edge");
-    expect(stepEvidence(spec, linked, "session → ws: act")).toBe("edge");
-    expect(stepEvidence(spec, linked, "poker → session: turnChanged")).toBe("contract");
-    expect(stepEvidence(spec, linked, "session → poker: act")).toBe("contract");
-    expect(stepEvidence(spec, linked, "session → poker: cheat")).toBe("missing");
-    expect(stepEvidence(spec, linked, "session → poker: (anything)")).toBe("missing");
-    expect(stepEvidence(spec, linked, "lobby → ws: broadcast")).toBe("missing");
+    expect(stepEvidence(spec, linked, "client → ws: act(tableId, move)")).toEqual({
+      kind: "runtime",
+    });
+    expect(stepEvidence(spec, linked, "ws → session: act")).toEqual({ kind: "edge" });
+    expect(stepEvidence(spec, linked, "session → ws: broadcast(state)")).toEqual({
+      kind: "edge",
+      contract: "Realtime",
+    });
+    expect(stepEvidence(spec, linked, "poker → session: turnChanged")).toEqual({
+      kind: "event",
+      contract: "GameEngine",
+    });
+    expect(stepEvidence(spec, linked, "session → poker: act")).toEqual({
+      kind: "contract",
+      contract: "GameEngine",
+    });
+    expect(stepEvidence(spec, linked, "session → poker: cheat")).toEqual({ kind: "missing" });
+    expect(stepEvidence(spec, linked, "session → poker: (anything)")).toEqual({ kind: "missing" });
+    expect(stepEvidence(spec, linked, "lobby → ws: broadcast")).toEqual({ kind: "missing" });
   });
 
   it("warns about a step backed by neither an edge nor a contract", () => {

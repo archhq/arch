@@ -1,5 +1,12 @@
-import { type RulesResult, moduleEdges } from "@arch/rules";
+import {
+  type RulesResult,
+  type StepEvidence,
+  linkedModules,
+  moduleEdges,
+  stepEvidence,
+} from "@arch/rules";
 import type { FactEdge, FileMapping, Spec, Violation } from "@arch/schema";
+import { parseFlowStep } from "@arch/spec";
 
 export type EdgeStatus = "violation" | "undeclared" | "unbacked" | "contract" | "ok";
 
@@ -23,12 +30,22 @@ export type GraphEdge = {
   status: EdgeStatus;
 };
 
+export type FlowStep = {
+  index: number;
+  text: string;
+  from: string;
+  to: string;
+  message: string;
+  evidence: StepEvidence;
+};
+
 export type ArchGraph = {
   name: string;
   layers: string[];
   nodes: GraphNode[];
   edges: GraphEdge[];
   flows: Record<string, string[]>;
+  flowSteps: Record<string, FlowStep[]>;
   violations: Violation[];
   hasFacts: boolean;
 };
@@ -65,6 +82,21 @@ const fileCounts = (result: RulesResult | undefined): Map<string, number> => {
     counts.set(module, (counts.get(module) ?? 0) + 1);
   }
   return counts;
+};
+
+const flowSteps = (spec: Spec, result: RulesResult | undefined): Record<string, FlowStep[]> => {
+  const linked = result ? linkedModules(result.graph) : new Set<string>();
+  return Object.fromEntries(
+    Object.entries(spec.flows).map(([name, steps]) => [
+      name,
+      steps.map((text, index) => ({
+        index,
+        text,
+        ...parseFlowStep(text)!,
+        evidence: stepEvidence(spec, linked, text),
+      })),
+    ]),
+  );
 };
 
 const compareEdges = (left: DraftEdge, right: DraftEdge): number =>
@@ -115,6 +147,7 @@ export const buildGraph = ({ spec, result }: GraphInput): ArchGraph => {
       .sort(compareEdges)
       .map((edge) => ({ ...edge, status: statusOf(edge, hasFacts) })),
     flows: spec.flows,
+    flowSteps: flowSteps(spec, result),
     violations: result?.violations ?? [],
     hasFacts,
   };

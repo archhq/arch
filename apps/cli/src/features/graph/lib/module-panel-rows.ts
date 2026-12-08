@@ -1,17 +1,9 @@
 import type { ArchGraph, GraphEdge } from "@arch/graph";
 import type { Violation } from "@arch/schema";
 import { plural } from "@/shared/lib/format.ts";
-import type { EditorTarget } from "@/shared/lib/open-editor.ts";
+import type { PanelRow } from "@/shared/lib/panel-row.ts";
 import { glyphs, theme } from "@/shared/lib/theme.ts";
 import { STATUS_COLORS, edgeLabel } from "./edge-label.ts";
-
-export type PanelRow = {
-  key: string;
-  text: string;
-  color?: string;
-  bold?: boolean;
-  target?: EditorTarget;
-};
 
 const firstEvidence = (edge: GraphEdge): Pick<PanelRow, "target"> & { where: string } => {
   const evidence = edge.evidence[0];

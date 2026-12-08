@@ -99,6 +99,7 @@ export const unionGraph = (before: ArchGraph, after: ArchGraph): ArchGraph => {
       ...[...specEdges(before).values()].filter((edge) => !keys.has(edgeKey(edge))),
     ],
     flows: { ...before.flows, ...after.flows },
+    flowSteps: { ...before.flowSteps, ...after.flowSteps },
   };
 };
 

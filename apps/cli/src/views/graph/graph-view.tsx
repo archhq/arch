@@ -7,7 +7,6 @@ import { defaultSelection } from "@/features/graph/lib/default-selection.ts";
 import { type GraphKeys, graphFooter, graphHelp } from "@/features/graph/lib/graph-keymap.ts";
 import { listOrder, moduleListLines } from "@/features/graph/lib/module-list-rows.ts";
 import { modulePanelRows } from "@/features/graph/lib/module-panel-rows.ts";
-import { panelLines, panelTargets } from "@/features/graph/lib/panel-window.ts";
 import { followViewport } from "@/features/graph/lib/viewport.ts";
 import {
   type GraphAction,
@@ -18,6 +17,7 @@ import { type GraphContext, reduceGraph } from "@/features/graph/model/reduce-gr
 import { useScreen } from "@/shared/hooks/use-screen.ts";
 import { plural } from "@/shared/lib/format.ts";
 import type { EditorTarget } from "@/shared/lib/open-editor.ts";
+import { panelLines, panelTargets } from "@/shared/lib/panel-row.ts";
 import { plainLine } from "@/shared/lib/text-runs.ts";
 import { theme } from "@/shared/lib/theme.ts";
 import { windowAround } from "@/shared/lib/window-around.ts";

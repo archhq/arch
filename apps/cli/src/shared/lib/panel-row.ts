@@ -1,5 +1,13 @@
-import type { TextLine } from "@/shared/lib/text-runs.ts";
-import type { PanelRow } from "./module-panel-rows.ts";
+import type { EditorTarget } from "./open-editor.ts";
+import type { TextLine } from "./text-runs.ts";
+
+export type PanelRow = {
+  key: string;
+  text: string;
+  color?: string;
+  bold?: boolean;
+  target?: EditorTarget;
+};
 
 export const panelTargets = (rows: readonly PanelRow[]): PanelRow[] =>
   rows.filter((row) => row.target !== undefined);

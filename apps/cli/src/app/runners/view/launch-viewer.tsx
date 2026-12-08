@@ -1,28 +1,27 @@
-import type { GraphState } from "@/features/graph/model/graph-state.ts";
-import type { EditorTarget, OpenEditor } from "@/shared/lib/open-editor.ts";
+import type { OpenEditor } from "@/shared/lib/open-editor.ts";
 import { type TuiStreams, openTui } from "@/shared/ui/render-full-screen.tsx";
-import { GraphView } from "@/views/graph/graph-view.tsx";
+import { type ViewerState, ViewerView } from "@/views/viewer/viewer-view.tsx";
 import type { ViewData } from "./load-view.ts";
-
-type Exit = { kind: "quit" } | { kind: "open"; target: EditorTarget; state: GraphState };
 
 export const launchViewer = async (
   data: ViewData,
+  initial: ViewerState,
   openEditor: OpenEditor,
   streams: TuiStreams = {},
 ): Promise<void> => {
-  let state: GraphState | undefined;
+  let state = initial;
   for (;;) {
-    let exit: Exit = { kind: "quit" };
+    let opened: Parameters<OpenEditor>[0] | undefined;
     const tui = openTui(
-      <GraphView
+      <ViewerView
         graph={data.graph}
         layout={data.layout}
         cells={data.cells}
         {...(data.notice ? { notice: data.notice } : {})}
-        {...(state ? { initial: state } : {})}
+        initial={state}
         onOpen={(target, current) => {
-          exit = { kind: "open", target, state: current };
+          opened = target;
+          state = current;
           tui.close();
         }}
         onQuit={() => tui.close()}
@@ -30,9 +29,7 @@ export const launchViewer = async (
       streams,
     );
     await tui.done;
-    const chosen = exit as Exit;
-    if (chosen.kind === "quit") return;
-    openEditor(chosen.target);
-    state = chosen.state;
+    if (opened === undefined) return;
+    openEditor(opened);
   }
 };

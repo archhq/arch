@@ -4,9 +4,14 @@ import { runViewCommand } from "@/app/runners/view/run-view.ts";
 
 export const viewCommand = (ctx: CliContext) =>
   defineCommand({
-    meta: { name: "view", description: "Show the architecture as a graph, without AI" },
-    args: {},
-    run: async () => {
-      process.exitCode = await runViewCommand(ctx, {});
+    meta: { name: "view", description: "Show the architecture as a graph and flows, without AI" },
+    args: {
+      flow: { type: "string", description: "Open the flows screen at this flow" },
+    },
+    run: async ({ args }) => {
+      process.exitCode = await runViewCommand(
+        ctx,
+        args.flow === undefined ? {} : { flow: args.flow },
+      );
     },
   });

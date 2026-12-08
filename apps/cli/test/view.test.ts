@@ -43,3 +43,15 @@ describe("arch view", () => {
     expect(await t.run("view")).toBe(2);
   });
 });
+
+describe("arch view --flow", () => {
+  it("rejects an unknown flow and lists the declared ones", async () => {
+    repo = createPokerProject();
+    t = testContext({ cwd: repo.root });
+
+    expect(await t.run("view", "--flow", "nope")).toBe(2);
+    expect(t.stderr()).toContain('no flow named "nope"');
+    expect(t.stderr()).toContain("Flows: playerAction.");
+    expect(await t.run("view", "--flow", "playerAction")).toBe(0);
+  });
+});

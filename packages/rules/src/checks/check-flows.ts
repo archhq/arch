@@ -6,21 +6,26 @@ import { ARROW } from "./evidence.ts";
 export const FLOWS_RULE = "flows";
 const LEADING_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*/;
 
-export type StepEvidence = "runtime" | "edge" | "contract" | "missing";
+export type StepEvidenceKind = "runtime" | "edge" | "contract" | "event" | "missing";
+export type StepEvidence = { kind: StepEvidenceKind; contract?: string };
 
-const hasContractFor = (
+type ContractMatch = { contract: string; isEvent: boolean };
+
+const contractFor = (
   spec: Spec,
   provider: string,
   consumer: string,
   message: string,
-): boolean => {
+): ContractMatch | undefined => {
   const name = LEADING_NAME.exec(message)?.[0];
-  return spec.modules[provider]!.provides.some((contract) => {
-    const declared = spec.contracts[contract];
-    const isNamed =
-      name !== undefined && [...declared!.methods, ...declared!.events].includes(name);
-    return isNamed && spec.modules[consumer]!.consumes.includes(contract);
-  });
+  if (name === undefined) return undefined;
+  for (const contract of spec.modules[provider]!.provides) {
+    const declared = spec.contracts[contract]!;
+    if (!spec.modules[consumer]!.consumes.includes(contract)) continue;
+    if (declared.methods.includes(name)) return { contract, isEvent: false };
+    if (declared.events.includes(name)) return { contract, isEvent: true };
+  }
+  return undefined;
 };
 
 export const stepEvidence = (
@@ -28,20 +33,25 @@ export const stepEvidence = (
   linked: ReadonlySet<string>,
   step: string,
 ): StepEvidence => {
-  const parts = parseFlowStep(step)!;
-  const { from, to, message } = parts;
-  if (!(from in spec.modules) || !(to in spec.modules)) return "runtime";
-  if (linked.has(`${from}${ARROW}${to}`) || linked.has(`${to}${ARROW}${from}`)) return "edge";
-  if (hasContractFor(spec, from, to, message) || hasContractFor(spec, to, from, message))
-    return "contract";
-  return "missing";
+  const { from, to, message } = parseFlowStep(step)!;
+  if (!(from in spec.modules) || !(to in spec.modules)) return { kind: "runtime" };
+  const match = contractFor(spec, from, to, message) ?? contractFor(spec, to, from, message);
+  const contract = match ? { contract: match.contract } : {};
+  if (linked.has(`${from}${ARROW}${to}`) || linked.has(`${to}${ARROW}${from}`)) {
+    return { kind: "edge", ...contract };
+  }
+  if (!match) return { kind: "missing" };
+  return { kind: match.isEvent ? "event" : "contract", ...contract };
 };
 
+export const linkedModules = (graph: ModuleGraph): Set<string> =>
+  new Set(moduleEdges(graph).map((edge) => `${edge.from}${ARROW}${edge.to}`));
+
 export const checkFlows = (spec: Spec, graph: ModuleGraph): Violation[] => {
-  const linked = new Set(moduleEdges(graph).map((edge) => `${edge.from}${ARROW}${edge.to}`));
+  const linked = linkedModules(graph);
   return Object.entries(spec.flows).flatMap(([flow, steps]) =>
     steps.flatMap((step, index) =>
-      stepEvidence(spec, linked, step) === "missing"
+      stepEvidence(spec, linked, step).kind === "missing"
         ? [
             {
               id: `${FLOWS_RULE}:${flow}[${index}]`,
