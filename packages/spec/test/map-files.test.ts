@@ -28,6 +28,11 @@ describe("matchesModulePath", () => {
     expect(matchesModulePath("lib/x.ts", "{src,lib}/*.ts")).toBe(true);
   });
 
+  it("matches globs case-sensitively with '/' on every platform", () => {
+    expect(matchesModulePath("SRC/a.ts", "src/*.ts")).toBe(false);
+    expect(matchesModulePath("src\\a.ts", "src/*.ts")).toBe(false);
+  });
+
   it("knows a glob when it sees one", () => {
     expect(isGlobPath("src/*")).toBe(true);
     expect(isGlobPath("src/[ab]")).toBe(true);

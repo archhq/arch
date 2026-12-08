@@ -1,4 +1,4 @@
-import { matchesGlob } from "node:path";
+import { posix } from "node:path";
 import type { FileMapping, MappingOverlap, Spec } from "@arch/schema";
 
 const GLOB_CHARACTERS = /[*?[\]{}]/;
@@ -9,7 +9,7 @@ const trimSlashes = (path: string): string => path.replace(/^\.\//, "").replace(
 
 export const matchesModulePath = (file: string, modulePath: string): boolean => {
   const pattern = trimSlashes(modulePath);
-  if (isGlobPath(pattern)) return matchesGlob(file, pattern);
+  if (isGlobPath(pattern)) return posix.matchesGlob(file, pattern);
   return pattern === "" || file === pattern || file.startsWith(`${pattern}/`);
 };
 

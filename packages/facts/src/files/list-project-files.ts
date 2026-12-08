@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { globSync } from "node:fs";
-import { basename, matchesGlob } from "node:path";
+import { basename, posix } from "node:path";
 import type { ScanConfig } from "@arch/schema";
 
 const ALWAYS_EXCLUDED = ["arch/**", ".arch/**", ".git/**", "**/node_modules/**"];
@@ -48,7 +48,7 @@ const walkedFiles = (root: string): string[] =>
     );
 
 const matchesAny = (path: string, patterns: readonly string[]): boolean =>
-  patterns.some((pattern) => matchesGlob(path, pattern));
+  patterns.some((pattern) => posix.matchesGlob(path, pattern));
 
 export const filterScanFiles = (paths: readonly string[], scan: ScanConfig): string[] =>
   [...new Set(paths)]
