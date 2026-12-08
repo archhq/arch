@@ -30,7 +30,7 @@ describe("Run", () => {
 });
 
 describe("Proposal", () => {
-  it("keeps any impact value, including none", () => {
+  it("keeps a typed impact, or none", () => {
     const base = {
       id: "p1",
       runId: null,
@@ -42,7 +42,15 @@ describe("Proposal", () => {
     };
 
     expect(Proposal.parse({ ...base, impact: null }).impact).toBeNull();
-    expect(Proposal.parse({ ...base, impact: { files: 9 } }).impact).toEqual({ files: 9 });
+    const impact = {
+      specOnly: true,
+      violations: { added: [], resolved: [], kept: 0 },
+      files: [],
+      modules: { added: ["bots"], removed: [], renamed: [], moved: [], depsChanged: [] },
+      summary: "no facts yet, so no violations or files, 1 module changed",
+    };
+    expect(Proposal.parse({ ...base, impact }).impact).toEqual(impact);
+    expect(Proposal.safeParse({ ...base, impact: { files: 9 } }).success).toBe(false);
   });
 });
 

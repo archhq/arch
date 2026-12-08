@@ -1,4 +1,5 @@
 import type {
+  Impact,
   AttemptRole,
   Migration,
   MigrationTask,
@@ -27,7 +28,7 @@ export type RunPatch = Partial<
 export type NewProposal = {
   prompt: string;
   patch: Patch;
-  impact?: unknown;
+  impact?: Impact | null;
   runId?: string | null;
 };
 export type ProposalPatch = Partial<Pick<Proposal, "status" | "impact" | "decidedAt">>;

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { kv } from "../src/db/schema.ts";
 import { type SqliteStore, openStore } from "../src/index.ts";
-import { planTask, samplePatch } from "./factories.ts";
+import { planTask, sampleImpact, samplePatch } from "./factories.ts";
 
 let store: SqliteStore;
 
@@ -80,13 +80,13 @@ describe("proposals", () => {
 
     const approved = await store.proposals.update(proposal.id, {
       status: "approved",
-      impact: { files: 9, violations: 5 },
+      impact: sampleImpact,
       decidedAt: 99,
     });
 
     expect(approved).toMatchObject({
       status: "approved",
-      impact: { files: 9, violations: 5 },
+      impact: sampleImpact,
       decidedAt: 99,
     });
   });

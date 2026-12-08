@@ -5,6 +5,7 @@ import {
   type Run,
   type TaskAttempt,
   EdgeRef,
+  Impact,
   MigrationStatus,
   Name,
   Patch,
@@ -38,7 +39,7 @@ export const toRun = (row: typeof t.runs.$inferSelect): Run => ({
 export const toProposal = (row: typeof t.proposals.$inferSelect): Proposal => ({
   ...row,
   patch: parseJson(Patch, row.patch),
-  impact: parseOptionalJson(row.impact),
+  impact: row.impact === null ? null : parseJson(Impact, row.impact),
   status: ProposalStatus.parse(row.status),
 });
 

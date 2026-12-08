@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Impact } from "./impact.ts";
 import { Name, RepoPath } from "./names.ts";
 import { Patch } from "./patch.ts";
 import { EdgeRef, TaskId } from "./plan.ts";
@@ -36,7 +37,7 @@ export const Proposal = z.object({
   runId: z.string().nullable(),
   prompt: z.string(),
   patch: Patch,
-  impact: z.unknown(),
+  impact: Impact.nullable(),
   status: ProposalStatus,
   createdAt: Timestamp,
   decidedAt: Timestamp.nullable(),

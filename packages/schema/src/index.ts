@@ -3,6 +3,7 @@ export * from "./config.ts";
 export * from "./facts.ts";
 export * from "./format-issues.ts";
 export * from "./ids.ts";
+export * from "./impact.ts";
 export * from "./json-schema.ts";
 export * from "./mapping.ts";
 export * from "./match.ts";
