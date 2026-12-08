@@ -60,6 +60,9 @@ importers:
       '@arch/facts':
         specifier: workspace:*
         version: link:../../packages/facts
+      '@arch/graph':
+        specifier: workspace:*
+        version: link:../../packages/graph
       '@arch/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp

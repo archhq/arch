@@ -1,0 +1,149 @@
+import type { ArchGraph, Cell, GraphLayout } from "@arch/graph";
+import { Box, Text } from "ink";
+import { useMemo, useState } from "react";
+import { useGraphKeys } from "@/features/graph/hooks/use-graph-keys.ts";
+import { cellLines } from "@/features/graph/lib/cell-lines.ts";
+import { defaultSelection } from "@/features/graph/lib/default-selection.ts";
+import { type GraphKeys, graphFooter, graphHelp } from "@/features/graph/lib/graph-keymap.ts";
+import { listOrder, moduleListLines } from "@/features/graph/lib/module-list-rows.ts";
+import { modulePanelRows } from "@/features/graph/lib/module-panel-rows.ts";
+import { panelLines, panelTargets } from "@/features/graph/lib/panel-window.ts";
+import { followViewport } from "@/features/graph/lib/viewport.ts";
+import {
+  type GraphAction,
+  type GraphState,
+  initialGraphState,
+} from "@/features/graph/model/graph-state.ts";
+import { type GraphContext, reduceGraph } from "@/features/graph/model/reduce-graph.ts";
+import { useScreen } from "@/shared/hooks/use-screen.ts";
+import { plural } from "@/shared/lib/format.ts";
+import type { EditorTarget } from "@/shared/lib/open-editor.ts";
+import { plainLine } from "@/shared/lib/text-runs.ts";
+import { theme } from "@/shared/lib/theme.ts";
+import { windowAround } from "@/shared/lib/window-around.ts";
+import { Footer } from "@/shared/ui/footer.tsx";
+import { TextLines } from "@/shared/ui/text-lines.tsx";
+
+export type GraphScreen = "flows" | "rules";
+
+type Props = {
+  graph: ArchGraph;
+  layout: GraphLayout;
+  cells: Cell[][];
+  notice?: string;
+  keys?: GraphKeys;
+  initial?: GraphState;
+  onOpen: (target: EditorTarget, state: GraphState) => void;
+  onScreen?: (screen: GraphScreen, state: GraphState) => void;
+  onQuit: () => void;
+};
+
+export const NARROW_WIDTH = 80;
+const CHROME_ROWS = 3;
+const MIN_PANEL_ROWS = 5;
+const PANEL_SHARE = 0.4;
+const NO_SCREENS: GraphKeys = { hasFlows: false, hasRules: false };
+
+const summaryOf = (graph: ArchGraph): string => {
+  const errors = graph.violations.filter((violation) => violation.severity === "error").length;
+  const warnings = graph.violations.length - errors;
+  const checked = graph.hasFacts
+    ? ` · ${plural(errors, "error")} · ${plural(warnings, "warning")}`
+    : "";
+  return `arch view · ${graph.name} · ${graph.nodes.length} modules${checked}`;
+};
+
+export const GraphView = ({
+  graph,
+  layout,
+  cells,
+  notice,
+  keys = NO_SCREENS,
+  initial,
+  onOpen,
+  onScreen,
+  onQuit,
+}: Props) => {
+  const { width, height } = useScreen();
+  const [state, setState] = useState<GraphState>(
+    () => initial ?? initialGraphState(defaultSelection(graph, layout)),
+  );
+  const isNarrow = width < NARROW_WIDTH;
+  const rows = useMemo(() => modulePanelRows(graph, state.selected), [graph, state.selected]);
+  const targets = panelTargets(rows);
+  const order = useMemo(() => listOrder(graph), [graph]);
+  const panelHeight = Math.min(
+    rows.length,
+    Math.max(MIN_PANEL_ROWS, Math.floor((height - CHROME_ROWS) * PANEL_SHARE)),
+  );
+  const mapHeight = Math.max(1, height - CHROME_ROWS - panelHeight - (notice ? 1 : 0));
+  const total = { width: layout.width, height: layout.height };
+  const view = { width, height: mapHeight };
+  const context: GraphContext = {
+    boxes: layout.boxes,
+    order,
+    isNarrow,
+    targets: targets.length,
+    view,
+    total,
+  };
+  const focused = state.mode === "evidence" ? targets[state.cursor] : undefined;
+
+  const effects: Partial<Record<GraphAction["type"], () => void>> = {
+    open: () => focused?.target && onOpen(focused.target, state),
+    quit: onQuit,
+    flows: () => onScreen?.("flows", state),
+    rules: () => onScreen?.("rules", state),
+  };
+  const act = (action: GraphAction) => {
+    const effect = effects[action.type];
+    if (effect) effect();
+    else setState((current) => reduceGraph(current, action, context));
+  };
+  useGraphKeys(state.mode, keys, act);
+
+  const offset = followViewport(
+    state.offset,
+    layout.boxes.find((box) => box.name === state.selected),
+    view,
+    total,
+  );
+  const listLines = useMemo(() => moduleListLines(graph, state.selected), [graph, state.selected]);
+  const mapLines =
+    state.mode === "help"
+      ? graphHelp(keys).map((line, index) => plainLine(`help-${index}`, line))
+      : isNarrow
+        ? windowAround(
+            listLines,
+            listLines.findIndex((line) => line.key === `module-${state.selected}`),
+            mapHeight,
+          )
+        : cellLines(cells, { ...offset, ...view }, state.selected);
+  const footer =
+    state.mode === "search"
+      ? `/${state.query}▏ · ${graphFooter("search", keys)}`
+      : graphFooter(state.mode, keys);
+
+  return (
+    <Box flexDirection="column" width={width} height={height}>
+      <Text bold wrap="truncate">
+        {summaryOf(graph)}
+      </Text>
+      {notice && (
+        <Text color={theme.warning} wrap="truncate">
+          {notice}
+        </Text>
+      )}
+      <Box height={mapHeight} flexDirection="column">
+        <TextLines lines={mapLines} />
+      </Box>
+      <Text color={theme.muted} wrap="truncate">
+        {"─".repeat(width)}
+      </Text>
+      <Box height={panelHeight} flexDirection="column">
+        <TextLines lines={panelLines(rows, panelHeight, focused)} />
+      </Box>
+      <Footer text={footer} />
+    </Box>
+  );
+};

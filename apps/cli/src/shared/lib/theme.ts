@@ -4,6 +4,9 @@ export const theme = {
   error: "red",
   warning: "yellow",
   muted: "gray",
+  contract: "blue",
+  selected: "yellow",
+  undeclared: "magenta",
 } as const;
 
 export const glyphs = {
@@ -13,4 +16,7 @@ export const glyphs = {
   barFull: "█",
   barEmpty: "░",
   arrow: "→",
+  back: "←",
+  warning: "!",
+  cursor: "›",
 } as const;

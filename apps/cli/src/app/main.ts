@@ -5,6 +5,7 @@ import { initCommand } from "@/app/commands/init-command.ts";
 import { mcpCommand } from "@/app/commands/mcp-command.ts";
 import { providersCommand } from "@/app/commands/providers-command.ts";
 import { scanCommand } from "@/app/commands/scan-command.ts";
+import { viewCommand } from "@/app/commands/view-command.ts";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
 import { CliError, EXIT } from "@/shared/lib/errors.ts";
 import { PromptCancelled } from "@/shared/lib/prompter.ts";
@@ -19,6 +20,7 @@ export function createMain(ctx: CliContext): CommandDef {
       init: initCommand(ctx),
       scan: scanCommand(ctx),
       check: checkCommand(ctx),
+      view: viewCommand(ctx),
       providers: providersCommand(ctx),
       mcp: mcpCommand(ctx),
     },
