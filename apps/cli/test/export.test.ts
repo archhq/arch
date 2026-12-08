@@ -23,8 +23,9 @@ describe("arch export", () => {
     setUp();
 
     expect(await t.run("export", "mermaid")).toBe(0);
-    expect(t.stdout()).toContain("wrote     arch/diagrams/modules.mmd");
-    expect(t.stdout()).toContain("wrote     arch/diagrams/flows/playerAction.mmd");
+    const printed = t.stdout().replaceAll("\\", "/");
+    expect(printed).toContain("wrote     arch/diagrams/modules.mmd");
+    expect(printed).toContain("wrote     arch/diagrams/flows/playerAction.mmd");
     const modules = readFileSync(join(repo.root, "arch", "diagrams", "modules.mmd"), "utf8");
     expect(modules).toContain('subgraph l_domain["domain"]');
     expect(modules).toContain('m_poker -.->|"domain-pure, layers, via-contracts"| m_storage');
