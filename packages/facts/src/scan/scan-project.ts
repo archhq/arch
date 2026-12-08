@@ -22,13 +22,15 @@ export type ScanProjectResult = { facts: Facts; report: ScanReport };
 
 export const scanProject = async (options: ScanProjectOptions): Promise<ScanProjectResult> => {
   const { root, spec, config } = options;
-  const sources = readSourceFiles(root, listProjectFiles(root, config.scan));
+  const listed = listProjectFiles(root, config.scan);
+  const sources = readSourceFiles(root, listed);
   const mapping = mapFiles(
     spec,
     sources.files.map((file) => file.path),
   );
   const result = await runScan({
     batches: planBatches(sources.files, mapping),
+    knownFiles: new Set(listed),
     concurrency: config.scan.concurrency,
     runBatch: options.runBatch,
     ...(options.signal ? { signal: options.signal } : {}),

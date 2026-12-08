@@ -11,6 +11,7 @@ import {
   generatedFiles,
   generatedSpec,
   scanRunsFor,
+  truthfulReport,
 } from "./scan-fixture.ts";
 
 let t: TestEnv;
@@ -50,6 +51,42 @@ describe("arch scan", () => {
     expect(t.stdout()).toContain("✓ Scanned 150 files: 150 edges");
     expect(t.stderr()).toContain("Scanning 150 files in 10 batches");
     expect(t.stderr()).toContain("  #10 m4: 10 edges");
+  });
+
+  it("drops a fabricated edge and lists it in the scan report", async () => {
+    repo = createGeneratedRepo();
+    t = testContext({ cwd: repo.root });
+    fakeProvidersJson(t);
+    const fabricated = {
+      line: 2,
+      kind: "import" as const,
+      to: "src/m3/f0.ts",
+      symbols: [],
+      text: 'import { secret } from "../m3/f0.ts";',
+    };
+    const lying = (path: string) => {
+      const truthful = truthfulReport(path);
+      return path === "src/m0/f0.ts"
+        ? { ...truthful, edges: [...truthful.edges, fabricated] }
+        : truthful;
+    };
+    t.script({
+      runs: [
+        ...scanRunsFor(repo, Spec.parse(generatedSpec), allPaths(), lying),
+        {
+          match: { kind: "scan", promptIncludes: "second and last try" },
+          calls: [{ tool: "report_edges", args: { files: [lying("src/m0/f0.ts")] } }],
+        },
+      ],
+    });
+
+    expect(await t.run("scan")).toBe(0);
+    expect(readFacts().edges.filter((edge) => edge.from === "src/m0/f0.ts")).toHaveLength(1);
+    expect(t.stdout()).toContain("Dropped 1 edge without matching evidence:");
+    expect(t.stdout()).toContain(
+      "  src/m0/f0.ts:2 → src/m3/f0.ts (line 2 reads `export const value = 0;`, not the text you sent)",
+    );
+    expect(t.stderr()).toContain("  retry #1 m0");
   });
 
   it("prints the report as JSON", async () => {

@@ -7,9 +7,13 @@ import {
   addUsage,
   emptyUsage,
 } from "@arch/schema";
+import { type BatchCollector, createBatchCollector } from "./batch-collector.ts";
 import type { ScanBatch } from "./plan-batches.ts";
 import type { ScanEvent } from "./scan-events.ts";
 import { SCAN_SYSTEM_PROMPT, buildScanPrompt } from "./scan-prompt.ts";
+
+export const MAX_ATTEMPTS_PER_FILE = 2;
+const CANCELLED = "cancelled";
 
 export type BatchRequest = {
   batch: ScanBatch;
@@ -38,50 +42,38 @@ export type ScanResult = {
 
 export type ScanOptions = {
   batches: readonly ScanBatch[];
+  knownFiles: ReadonlySet<string>;
   concurrency: number;
   runBatch: RunBatch;
   signal?: AbortSignal;
   onEvent?: (event: ScanEvent) => void;
 };
 
-type BatchCollector = {
-  reported: Map<string, FactEdge[]>;
-  onReport: (input: ReportEdgesInput) => ReportOutcome;
+const needsRetry = (collector: BatchCollector, path: string): boolean =>
+  !collector.reported.has(path) || (collector.latestRejections.get(path)?.length ?? 0) > 0;
+
+const describeRejection = (edge: RejectedEdge): string =>
+  `- ${edge.file}:${edge.line} → ${edge.to}: ${edge.reason}`;
+
+export const retryNotes = (collector: BatchCollector, batch: ScanBatch): string[] => {
+  const rejections = batch.files.flatMap((file) => collector.latestRejections.get(file.path) ?? []);
+  const missing = batch.files.filter((file) => !collector.reported.has(file.path));
+  return [
+    "This is a second and last try for these files.",
+    ...(missing.length > 0
+      ? [`You did not report: ${missing.map((file) => file.path).join(", ")}.`]
+      : []),
+    ...(rejections.length > 0
+      ? [
+          "arch rejected these edges; send only edges whose text matches the line:",
+          ...rejections.map(describeRejection),
+        ]
+      : []),
+  ];
 };
 
-const edgeKey = (edge: FactEdge): string =>
-  JSON.stringify([edge.line, edge.kind, edge.to, edge.text]);
-
-const collectorFor = (batch: ScanBatch): BatchCollector => {
-  const inBatch = new Set(batch.files.map((file) => file.path));
-  const reported = new Map<string, FactEdge[]>();
-  const onReport = (input: ReportEdgesInput): ReportOutcome => {
-    const outcome: ReportOutcome = { acceptedFiles: [], acceptedEdges: 0, rejected: [] };
-    for (const file of input.files) {
-      if (!inBatch.has(file.path)) {
-        outcome.rejected.push({
-          file: file.path,
-          line: 0,
-          to: "",
-          reason: "this file is not in your batch",
-        });
-        continue;
-      }
-      const known = new Map((reported.get(file.path) ?? []).map((edge) => [edgeKey(edge), edge]));
-      for (const edge of file.edges) {
-        const factEdge = { from: file.path, ...edge };
-        known.set(edgeKey(factEdge), factEdge);
-      }
-      reported.set(file.path, [...known.values()]);
-      outcome.acceptedFiles.push(file.path);
-      outcome.acceptedEdges += file.edges.length;
-    }
-    return outcome;
-  };
-  return { reported, onReport };
-};
-
-const CANCELLED = "cancelled";
+const scanFailure = (run: BatchRun): string =>
+  run.ok ? "the agent did not report it" : (run.error ?? "the agent failed");
 
 export const runScan = async (options: ScanOptions): Promise<ScanResult> => {
   const { batches, runBatch, onEvent } = options;
@@ -93,45 +85,64 @@ export const runScan = async (options: ScanOptions): Promise<ScanResult> => {
     rejected: [],
     usage: emptyUsage(),
   };
-  const fileCount = batches.reduce((total, batch) => total + batch.files.length, 0);
-  onEvent?.({ type: "scan-start", files: fileCount, batches: batches.length });
+  onEvent?.({
+    type: "scan-start",
+    files: batches.reduce((total, batch) => total + batch.files.length, 0),
+    batches: batches.length,
+  });
 
-  const scanBatch = async (batch: ScanBatch): Promise<void> => {
-    const collector = collectorFor(batch);
+  const attempt = async (
+    batch: ScanBatch,
+    collector: BatchCollector,
+    number: number,
+    notes: string[],
+  ) => {
     onEvent?.({
       type: "batch-start",
       batch: batch.id,
       group: batch.group,
       files: batch.files.length,
-      attempt: 1,
+      attempt: number,
     });
+    const request = {
+      batch,
+      systemPrompt: SCAN_SYSTEM_PROMPT,
+      prompt: buildScanPrompt(batch, notes),
+      onReport: collector.onReport,
+    };
     const run = await runBatch(
-      {
-        batch,
-        systemPrompt: SCAN_SYSTEM_PROMPT,
-        prompt: buildScanPrompt(batch),
-        onReport: collector.onReport,
-      },
+      request,
       (text) => onEvent?.({ type: "agent", batch: batch.id, text }),
       signal,
     );
     result.usage = addUsage(result.usage, run.usage);
     onEvent?.({ type: "tokens", usage: result.usage });
+    return run;
+  };
+
+  const scanBatch = async (batch: ScanBatch): Promise<void> => {
+    const collector = createBatchCollector(batch, options.knownFiles);
+    let run = await attempt(batch, collector, 1, []);
+    const retry = {
+      ...batch,
+      files: batch.files.filter((file) => needsRetry(collector, file.path)),
+    };
+    if (retry.files.length > 0 && !signal.aborted) {
+      run = await attempt(retry, collector, MAX_ATTEMPTS_PER_FILE, retryNotes(collector, retry));
+    }
     const failedBefore = result.failed.length;
     let edges = 0;
     for (const file of batch.files) {
       const reported = collector.reported.get(file.path);
       if (reported === undefined) {
-        result.failed.push({
-          path: file.path,
-          reason: run.ok ? "the agent did not report it" : (run.error ?? "the agent failed"),
-        });
+        result.failed.push({ path: file.path, reason: scanFailure(run) });
         continue;
       }
       result.scanned.push(file.path);
       result.edges.push(...reported);
       edges += reported.length;
     }
+    result.rejected.push(...collector.allRejected());
     onEvent?.({
       type: "batch-done",
       batch: batch.id,
@@ -144,11 +155,9 @@ export const runScan = async (options: ScanOptions): Promise<ScanResult> => {
   const queue = [...batches];
   const worker = async (): Promise<void> => {
     for (let batch = queue.shift(); batch !== undefined; batch = queue.shift()) {
-      if (signal.aborted) {
+      if (signal.aborted)
         result.failed.push(...batch.files.map((file) => ({ path: file.path, reason: CANCELLED })));
-        continue;
-      }
-      await scanBatch(batch);
+      else await scanBatch(batch);
     }
   };
   const workers = Math.max(1, Math.min(options.concurrency, batches.length));

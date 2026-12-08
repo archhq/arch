@@ -1,5 +1,7 @@
+export * from "./evidence/verify-edge.ts";
 export * from "./files/list-project-files.ts";
 export * from "./files/read-source-files.ts";
+export * from "./scan/batch-collector.ts";
 export * from "./scan/plan-batches.ts";
 export * from "./scan/run-scan.ts";
 export * from "./scan/scan-events.ts";
