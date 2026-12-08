@@ -66,6 +66,9 @@ importers:
       '@arch/providers':
         specifier: workspace:*
         version: link:../../packages/providers
+      '@arch/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       '@arch/schema':
         specifier: workspace:*
         version: link:../../packages/schema

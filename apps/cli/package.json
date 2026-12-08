@@ -35,6 +35,7 @@
     "@arch/facts": "workspace:*",
     "@arch/mcp": "workspace:*",
     "@arch/providers": "workspace:*",
+    "@arch/rules": "workspace:*",
     "@arch/schema": "workspace:*",
     "@arch/spec": "workspace:*",
     "@arch/store": "workspace:*",

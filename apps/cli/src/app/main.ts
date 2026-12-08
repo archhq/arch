@@ -1,5 +1,6 @@
 import { type CommandDef, defineCommand, renderUsage, runCommand } from "citty";
 import pkg from "../../package.json" with { type: "json" };
+import { checkCommand } from "@/app/commands/check-command.ts";
 import { mcpCommand } from "@/app/commands/mcp-command.ts";
 import { providersCommand } from "@/app/commands/providers-command.ts";
 import { scanCommand } from "@/app/commands/scan-command.ts";
@@ -15,6 +16,7 @@ export function createMain(ctx: CliContext): CommandDef {
     meta: { name: "arch", version: VERSION, description: pkg.description },
     subCommands: {
       scan: scanCommand(ctx),
+      check: checkCommand(ctx),
       providers: providersCommand(ctx),
       mcp: mcpCommand(ctx),
     },

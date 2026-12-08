@@ -8,6 +8,7 @@ export * from "./scan/scan-events.ts";
 export * from "./scan/scan-prompt.ts";
 export * from "./scan/scan-report.ts";
 export * from "./scan/scan-project.ts";
+export * from "./store/check-freshness.ts";
 export * from "./store/merge-facts.ts";
 export * from "./store/read-facts.ts";
 export * from "./store/serialize-facts.ts";

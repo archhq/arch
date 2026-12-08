@@ -55,7 +55,7 @@ A feature is a domain slice: `features/<domain>/`. Segments:
 - A feature **never imports another feature**. When two slices must work together a view composes them; a type
   both need moves to `@arch/schema` or `shared`.
 
-Slices today: `provider-setup`, `scan`. New slices are added with the screens that need them.
+Slices today: `provider-setup`, `scan`, `check`. New slices are added with the screens that need them.
 
 ## shared
 
