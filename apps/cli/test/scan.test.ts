@@ -101,7 +101,7 @@ describe("arch scan", () => {
 
     expect(readFileSync(join(repo.root, "arch", "facts.json")).equals(first)).toBe(true);
     expect(t.fakes.at(-1)?.calls).toEqual([]);
-    expect(t.stdout()).toContain("✓ arch/facts.json is up to date (150 unchanged)");
+    expect(t.stdout()).toMatch(/✓ arch[\\/]facts\.json is up to date \(150 unchanged\)/);
   });
 
   it("rescans only the changed file and drops a deleted one", async () => {
