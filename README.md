@@ -43,16 +43,17 @@ pnpm check && pnpm check-types && pnpm test
 pnpm test:coverage
 ```
 
-| Package              | Holds                                                  |
-| -------------------- | ------------------------------------------------------ |
-| `packages/schema`    | zod schemas, inferred types, generated JSON Schema     |
-| `packages/spec`      | loading and cross-checking `arch/spec.js`              |
-| `packages/store`     | SQLite state store, provider settings                  |
-| `packages/mcp`       | the MCP server agents talk to                          |
-| `packages/providers` | adapters for Claude Code, Codex, Cursor and a fake one |
-| `packages/testkit`   | test helpers                                           |
-| `packages/config`    | shared tsconfig                                        |
-| `apps/cli`           | the `arch` binary                                      |
+| Package              | Holds                                                   |
+| -------------------- | ------------------------------------------------------- |
+| `packages/schema`    | zod schemas, inferred types, generated JSON Schema      |
+| `packages/spec`      | loading and cross-checking `arch/spec.js`, file mapping |
+| `packages/facts`     | scan orchestration, evidence checks, `facts.json`       |
+| `packages/store`     | SQLite state store, provider settings                   |
+| `packages/mcp`       | the MCP server agents talk to                           |
+| `packages/providers` | adapters for Claude Code, Codex, Cursor and a fake one  |
+| `packages/testkit`   | test helpers                                            |
+| `packages/config`    | shared tsconfig                                         |
+| `apps/cli`           | the `arch` binary                                       |
 
 ## License
 

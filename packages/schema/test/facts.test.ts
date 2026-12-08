@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Facts } from "../src/index.ts";
+import { Facts, ReportEdgesInput } from "../src/index.ts";
 import { issuesOf } from "./issues-of.ts";
 
 const hash = `sha256:${"a".repeat(64)}`;
@@ -79,5 +79,20 @@ describe("Facts", () => {
 
   it("rejects a file path that leaves the repository", () => {
     expect(Facts.safeParse({ version: 1, files: { "../x.ts": { hash } } }).success).toBe(false);
+  });
+});
+
+describe("ReportEdgesInput", () => {
+  it("accepts a file with no edges and defaults its edges", () => {
+    expect(ReportEdgesInput.parse({ files: [{ path: "a.ts" }] })).toEqual({
+      files: [{ path: "a.ts", edges: [] }],
+    });
+  });
+
+  it("needs at least one file and a path inside the repository", () => {
+    expect(issuesOf(ReportEdgesInput, { files: [] })).toEqual([expect.stringMatching(/^files: /)]);
+    expect(issuesOf(ReportEdgesInput, { files: [{ path: "../x.ts" }] })).toEqual([
+      expect.stringMatching(/^files\[0\]\.path: /),
+    ]);
   });
 });

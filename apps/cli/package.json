@@ -27,15 +27,21 @@
   "dependencies": {
     "@clack/prompts": "^1.8.1",
     "citty": "^0.2.2",
+    "ink": "^8.0.0",
+    "react": "^19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@arch/facts": "workspace:*",
     "@arch/mcp": "workspace:*",
     "@arch/providers": "workspace:*",
     "@arch/schema": "workspace:*",
+    "@arch/spec": "workspace:*",
     "@arch/store": "workspace:*",
     "@arch/testkit": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.2"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/react": "^19.3.3",
+    "ink-testing-library": "^4.0.0"
   },
   "engines": {
     "node": ">=24"

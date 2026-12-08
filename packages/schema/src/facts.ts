@@ -44,3 +44,28 @@ export const Facts = z
   });
 export type Facts = z.infer<typeof Facts>;
 export type FactsInput = z.input<typeof Facts>;
+
+export const MAX_REPORTED_FILES = 100;
+export const MAX_REPORTED_EDGES = 500;
+
+export const ReportedEdge = FactEdge.omit({ from: true });
+export type ReportedEdge = z.infer<typeof ReportedEdge>;
+
+export const ReportedFile = z.strictObject({
+  path: RepoPath,
+  edges: z.array(ReportedEdge).max(MAX_REPORTED_EDGES).default([]),
+});
+export type ReportedFile = z.infer<typeof ReportedFile>;
+
+export const ReportEdgesInput = z.strictObject({
+  files: z.array(ReportedFile).min(1).max(MAX_REPORTED_FILES),
+});
+export type ReportEdgesInput = z.infer<typeof ReportEdgesInput>;
+
+export type RejectedEdge = { file: string; line: number; to: string; reason: string };
+
+export type ReportOutcome = {
+  acceptedFiles: string[];
+  acceptedEdges: number;
+  rejected: RejectedEdge[];
+};

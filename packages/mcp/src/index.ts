@@ -5,4 +5,5 @@ export * from "./session/session-host.ts";
 export * from "./session/session-paths.ts";
 export * from "./tools/define-tool.ts";
 export * from "./tools/registry.ts";
+export * from "./tools/scan-handlers.ts";
 export * from "./tools/spec-handlers.ts";

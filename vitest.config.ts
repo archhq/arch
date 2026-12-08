@@ -30,6 +30,7 @@ export default defineConfig({
       thresholds: {
         "packages/schema/src/**": strict,
         "packages/spec/src/**": strict,
+        "packages/facts/src/**": strict,
         "packages/store/src/**": strict,
         "packages/mcp/src/**": strict,
         "packages/providers/src/**": strict,

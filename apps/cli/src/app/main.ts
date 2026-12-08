@@ -2,6 +2,7 @@ import { type CommandDef, defineCommand, renderUsage, runCommand } from "citty";
 import pkg from "../../package.json" with { type: "json" };
 import { mcpCommand } from "@/app/commands/mcp-command.ts";
 import { providersCommand } from "@/app/commands/providers-command.ts";
+import { scanCommand } from "@/app/commands/scan-command.ts";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
 import { CliError, EXIT } from "@/shared/lib/errors.ts";
 import { PromptCancelled } from "@/shared/lib/prompter.ts";
@@ -13,6 +14,7 @@ export function createMain(ctx: CliContext): CommandDef {
   return defineCommand({
     meta: { name: "arch", version: VERSION, description: pkg.description },
     subCommands: {
+      scan: scanCommand(ctx),
       providers: providersCommand(ctx),
       mcp: mcpCommand(ctx),
     },
