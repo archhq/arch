@@ -31,6 +31,7 @@ export default defineConfig({
         "packages/schema/src/**": strict,
         "packages/spec/src/**": strict,
         "packages/facts/src/**": strict,
+        "packages/rules/src/**": { lines: 100, branches: 100, functions: 100, statements: 100 },
         "packages/store/src/**": strict,
         "packages/mcp/src/**": strict,
         "packages/providers/src/**": strict,

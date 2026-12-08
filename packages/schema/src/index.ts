@@ -13,3 +13,4 @@ export * from "./spec.ts";
 export * from "./state.ts";
 export * from "./tokens.ts";
 export * from "./unique.ts";
+export * from "./violation.ts";

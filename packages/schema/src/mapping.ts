@@ -1,3 +1,5 @@
+import type { Severity } from "./violation.ts";
+
 export type MappingOverlap = { file: string; modules: string[] };
 
 export type FileMapping = {
@@ -5,8 +7,6 @@ export type FileMapping = {
   unmapped: string[];
   overlaps: MappingOverlap[];
 };
-
-export type Severity = "error" | "warning";
 
 export type MappingReport = {
   unmapped: { files: string[]; severity: Severity };
