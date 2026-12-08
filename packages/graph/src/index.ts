@@ -12,3 +12,5 @@ export * from "./layout/place-boxes.ts";
 export * from "./layout/rank-layers.ts";
 export * from "./layout/route-edges.ts";
 export * from "./model/build-graph.ts";
+export * from "./render/escape-xml.ts";
+export * from "./render/to-svg.ts";

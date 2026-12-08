@@ -33,6 +33,20 @@ what it fetches.
 Update from your checkout with `git pull --ff-only && pnpm install:cli`; your provider settings are kept.
 Uninstall with `npm uninstall --global --prefix "$HOME/.local" @arch/cli`.
 
+## Usage
+
+Run these inside a git repository; arch keeps its files in `arch/`.
+
+| Command                                  | What it does                                                           | AI  |
+| ---------------------------------------- | ---------------------------------------------------------------------- | --- |
+| `arch init`                              | scan the repository, draft `arch/spec.js`, review it, write it         | yes |
+| `arch scan [--all]`                      | update `arch/facts.json`; only changed files unless `--all`            | yes |
+| `arch check [--json \| --format github]` | check the spec, the freshness of the facts and the rules (exit 0–3)    | no  |
+| `arch view [--flow <name>]`              | graph, flows and rules screens in the terminal; enter opens `$EDITOR`  | no  |
+| `arch view --html [--diff <ref>]`        | the same as one offline page on 127.0.0.1, with a spec diff to `<ref>` | no  |
+| `arch export mermaid\|d2 [--out <dir>]`  | write the module graph and the flows as diagrams (`arch/diagrams`)     | no  |
+| `arch providers …`                       | add, test and choose the agent CLIs arch runs                          | —   |
+
 ## Development
 
 Requires Node 24 and pnpm 11.
