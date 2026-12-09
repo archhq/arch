@@ -16,6 +16,8 @@ import { specAtRef } from "@/app/runners/view/spec-at-ref.ts";
 import { runPlanAgent } from "./plan-agent.ts";
 import { createPlanProposals } from "./plan-proposals.ts";
 import { openPlanRecord } from "./plan-record.ts";
+import { printTaskPrompts } from "./print-task-prompts.ts";
+import { latestPlanned } from "./stored-plan.ts";
 
 export type PlanArgs = { print?: boolean };
 
@@ -146,6 +148,11 @@ export const planMigration = async (
 export const runPlanCommand = async (ctx: CliContext, args: PlanArgs): Promise<number> => {
   const paths = projectPaths(findProjectRoot(ctx.cwd));
   const config = await loadProjectConfig(paths);
+  const stored = args.print ? await latestPlanned(paths.root) : undefined;
+  if (stored) {
+    await printTaskPrompts(ctx, paths, stored);
+    return EXIT.ok;
+  }
   const after = await loadProjectSpec(paths);
   const base = await specAtRef(paths.root, "HEAD");
   if (!base.ok) {

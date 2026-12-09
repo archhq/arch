@@ -123,6 +123,21 @@ describe("arch plan", () => {
     expect(await latestMigration()).toBeUndefined();
   });
 
+  it("prints the task prompts of a stored plan, not the planning prompt", async () => {
+    await setUp(planRun(goodPlan));
+    expect(await t.run("plan")).toBe(0);
+    const calls = t.fakes.flatMap((fake) => fake.calls).length;
+
+    expect(await t.run("plan", "--print")).toBe(0);
+
+    const printed = t.stdout().slice(t.stdout().indexOf("Migration on branch"));
+    expect(printed).toContain("===== T1: Split the engine =====");
+    expect(printed).toContain("Task T2 of 2 (2 to run)");
+    expect(printed).toContain("Files you may change: src/domain/poker/engine.ts");
+    expect(printed).not.toContain("You plan how to change the code");
+    expect(t.fakes.flatMap((fake) => fake.calls)).toHaveLength(calls);
+  });
+
   it("has nothing to plan when the spec is the one at HEAD", async () => {
     repo = createPokerProject(withDeliberateViolation(discordPokerRepo));
     writeTruthfulFacts(repo);

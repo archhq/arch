@@ -12,7 +12,8 @@ export const planCommand = (ctx: CliContext) =>
     args: {
       print: {
         type: "boolean",
-        description: "Print the prompt the plan agent would get, without running an agent",
+        description:
+          "Print the prompts without running an agent: the task prompts of a stored plan, else the planning prompt",
       },
     },
     run: async ({ args }) => {
