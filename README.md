@@ -37,19 +37,37 @@ Uninstall with `npm uninstall --global --prefix "$HOME/.local" @arch/cli`.
 
 Run these inside a git repository; arch keeps its files in `arch/`.
 
-| Command                                                | What it does                                                                                   | AI  |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | --- |
-| `arch init`                                            | scan the repository, draft `arch/spec.js`, review it, write it                                 | yes |
-| `arch scan [--all]`                                    | update `arch/facts.json`; only changed files unless `--all`                                    | yes |
-| `arch check [--json \| --format github]`               | check the spec, the freshness of the facts and the rules (exit 0–3)                            | no  |
-| `arch view [--flow <name>]`                            | graph, flows and rules screens in the terminal; enter opens `$EDITOR`                          | no  |
-| `arch view --diff [<ref>]`                             | what changed in arch/spec.js since a git revision (default HEAD): together, before, after      | no  |
-| `arch view --html [--diff <ref>]`                      | the same as one offline page on 127.0.0.1, with a spec diff to `<ref>`                         | no  |
-| `arch edit "<prompt>" [--yes [--migrate]]`             | the agent proposes a patch to the spec; review its impact and apply it, comments kept          | yes |
-| `arch plan [--print]`                                  | turn the spec change into a task plan the code can be migrated by; `--print` shows prompts     | yes |
-| `arch migrate [--resume [<id>]]`                       | run the plan task by task in a worktree on its own branch; every task is checked and committed | yes |
-| `arch export mermaid\|d2 [--out <dir>] [--diff <ref>]` | write the module graph and the flows as diagrams (`arch/diagrams`)                             | no  |
-| `arch providers …`                                     | add, test and choose the agent CLIs arch runs                                                  | —   |
+| Command                                                | What it does                                                                                                                | AI  |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | --- |
+| `arch init`                                            | scan the repository, draft `arch/spec.js`, review it, write it                                                              | yes |
+| `arch scan [--all]`                                    | update `arch/facts.json`; only changed files unless `--all`                                                                 | yes |
+| `arch check [--json \| --format github]`               | check the spec, the freshness of the facts and the rules (exit 0–3)                                                         | no  |
+| `arch view [--flow <name>]`                            | graph, flows and rules screens in the terminal; enter opens `$EDITOR`                                                       | no  |
+| `arch view --diff [<ref>]`                             | what changed in arch/spec.js since a git revision (default HEAD): together, before, after                                   | no  |
+| `arch view --html [--diff <ref>]`                      | the same as one offline page on 127.0.0.1, with a spec diff to `<ref>`                                                      | no  |
+| `arch edit "<prompt>" [--yes [--migrate]]`             | the agent proposes a patch to the spec; review its impact and apply it, comments kept                                       | yes |
+| `arch plan [--print]`                                  | turn the spec change into a task plan the code can be migrated by; `--print` shows prompts                                  | yes |
+| `arch migrate [--resume [<id>]]`                       | run the plan task by task in a worktree on its own branch; every task is checked and committed                              | yes |
+| `arch export mermaid\|d2 [--out <dir>] [--diff <ref>]` | write the module graph and the flows as diagrams (`arch/diagrams`)                                                          | no  |
+| `arch doctor`                                          | check Node, git, the `arch` command on PATH (macOS has its own `/usr/bin/arch`), providers, `.arch` ignored, spec and facts | no  |
+| `arch providers …`                                     | add, test and choose the agent CLIs arch runs                                                                               | —   |
+
+## Migrating the code to a new architecture
+
+1. `arch edit "<what to change>"`, review the impact, then press `m` (approve & migrate), or `--yes --migrate`
+   outside a terminal. Your `arch/spec.js` is not touched; the new spec is staged for the branch.
+2. arch asks the plan role for tasks (each with files, rules to satisfy, dependencies) and checks the plan
+   before it runs. `arch plan` does this step alone; `arch plan --print` shows the prompts.
+3. `arch migrate` makes a worktree in `.arch/worktrees/<id>` on its own branch and runs each task with the
+   migrate agent. After each task the gates run: only the task's files changed, the facts are rescanned, the
+   task's rules hold, no new violation appeared anywhere, and the `validate` commands pass. A failing task goes
+   to the fix agent up to `migrate.maxAttempts` times, then asks you: retry (with a hint), change the goal, skip
+   or stop. Each passing task is one commit with an `Arch-Task` trailer and an updated `arch/facts.json`.
+4. Stopped or interrupted? `arch migrate --resume` goes on from the last task commit. The report is printed
+   and saved to `.arch/migrations/<id>/report.md`; merge the branch yourself when you are happy with it.
+
+`migrate.setup` in `arch/arch.config.js` lists commands to run once in a new worktree (for example
+`pnpm install`).
 
 ## Check on every pull request
 

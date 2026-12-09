@@ -21,6 +21,7 @@ describe("arch main command", () => {
       "plan",
       "migrate",
       "export",
+      "doctor",
       "providers",
       "mcp",
     ]);

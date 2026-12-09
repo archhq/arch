@@ -2,6 +2,7 @@ import { withOptionalValues } from "@/shared/lib/optional-values.ts";
 import { type CommandDef, defineCommand, renderUsage, runCommand } from "citty";
 import pkg from "../../package.json" with { type: "json" };
 import { checkCommand } from "@/app/commands/check-command.ts";
+import { doctorCommand } from "@/app/commands/doctor-command.ts";
 import { editCommand } from "@/app/commands/edit-command.ts";
 import { exportCommand } from "@/app/commands/export-command.ts";
 import { initCommand } from "@/app/commands/init-command.ts";
@@ -30,6 +31,7 @@ export function createMain(ctx: CliContext): CommandDef {
       plan: planCommand(ctx),
       migrate: migrateCommand(ctx),
       export: exportCommand(ctx),
+      doctor: doctorCommand(ctx),
       providers: providersCommand(ctx),
       mcp: mcpCommand(ctx),
     },
