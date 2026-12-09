@@ -1,0 +1,31 @@
+name: arch check
+description: Check the architecture rules and the freshness of arch/facts.json on every pull request, without AI
+author: archhq
+
+inputs:
+  working-directory:
+    description: Folder that holds arch/spec.js, relative to the repository root
+    required: false
+    default: "."
+  format:
+    description: Report format, text, json or github (annotations on the pull request)
+    required: false
+    default: github
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+    - name: Install arch from the action checkout
+      shell: bash
+      env:
+        ARCH_INSTALL_PREFIX: ${{ runner.temp }}/arch-install
+      run: |
+        bash "$GITHUB_ACTION_PATH/scripts/install.sh"
+        echo "$ARCH_INSTALL_PREFIX/bin" >> "$GITHUB_PATH"
+    - name: Check the architecture
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: arch check --format "${{ inputs.format }}"

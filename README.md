@@ -37,17 +37,39 @@ Uninstall with `npm uninstall --global --prefix "$HOME/.local" @arch/cli`.
 
 Run these inside a git repository; arch keeps its files in `arch/`.
 
-| Command                                                | What it does                                                                              | AI  |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------- | --- |
-| `arch init`                                            | scan the repository, draft `arch/spec.js`, review it, write it                            | yes |
-| `arch scan [--all]`                                    | update `arch/facts.json`; only changed files unless `--all`                               | yes |
-| `arch check [--json \| --format github]`               | check the spec, the freshness of the facts and the rules (exit 0–3)                       | no  |
-| `arch view [--flow <name>]`                            | graph, flows and rules screens in the terminal; enter opens `$EDITOR`                     | no  |
-| `arch view --diff [<ref>]`                             | what changed in arch/spec.js since a git revision (default HEAD): together, before, after | no  |
-| `arch view --html [--diff <ref>]`                      | the same as one offline page on 127.0.0.1, with a spec diff to `<ref>`                    | no  |
-| `arch edit "<prompt>" [--yes]`                         | the agent proposes a patch to the spec; review its impact and apply it, comments kept     | yes |
-| `arch export mermaid\|d2 [--out <dir>] [--diff <ref>]` | write the module graph and the flows as diagrams (`arch/diagrams`)                        | no  |
-| `arch providers …`                                     | add, test and choose the agent CLIs arch runs                                             | —   |
+| Command                                                | What it does                                                                                   | AI  |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | --- |
+| `arch init`                                            | scan the repository, draft `arch/spec.js`, review it, write it                                 | yes |
+| `arch scan [--all]`                                    | update `arch/facts.json`; only changed files unless `--all`                                    | yes |
+| `arch check [--json \| --format github]`               | check the spec, the freshness of the facts and the rules (exit 0–3)                            | no  |
+| `arch view [--flow <name>]`                            | graph, flows and rules screens in the terminal; enter opens `$EDITOR`                          | no  |
+| `arch view --diff [<ref>]`                             | what changed in arch/spec.js since a git revision (default HEAD): together, before, after      | no  |
+| `arch view --html [--diff <ref>]`                      | the same as one offline page on 127.0.0.1, with a spec diff to `<ref>`                         | no  |
+| `arch edit "<prompt>" [--yes [--migrate]]`             | the agent proposes a patch to the spec; review its impact and apply it, comments kept          | yes |
+| `arch plan [--print]`                                  | turn the spec change into a task plan the code can be migrated by; `--print` shows prompts     | yes |
+| `arch migrate [--resume [<id>]]`                       | run the plan task by task in a worktree on its own branch; every task is checked and committed | yes |
+| `arch export mermaid\|d2 [--out <dir>] [--diff <ref>]` | write the module graph and the flows as diagrams (`arch/diagrams`)                             | no  |
+| `arch providers …`                                     | add, test and choose the agent CLIs arch runs                                                  | —   |
+
+## Check on every pull request
+
+`arch check` needs no AI and no login, so it runs in CI. The repository ships a composite action that builds
+arch from its own checkout and annotates the pull request with every violation (exit 1 on violations, 2 on an
+invalid spec or stale facts). Commit `arch/facts.json` so the check has facts to read.
+
+```yaml
+name: arch
+on: pull_request
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: archhq/arch@main
+```
+
+Inputs: `working-directory` (default `.`) and `format` (`github`, `text` or `json`). The repository is private,
+so the workflow's token needs read access to `archhq/arch`.
 
 ## Development
 
