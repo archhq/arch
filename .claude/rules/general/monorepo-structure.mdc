@@ -16,6 +16,9 @@ packages/facts      lists and hashes files, runs the scan through a port, checks
 packages/rules      the rules engine: pure functions from spec + facts to violations. Depends on schema, spec.
 packages/graph      the graph model (spec + facts + violations), the layer layout on a character grid, the spec
                     diff and the exports. Depends on schema, spec, rules.
+packages/migrate    turns a spec change into migration operations and a validated task plan, builds task prompts,
+                    manages the worktree and decides the gates. Agent, git and commands only through ports.
+                    Depends on schema, spec, facts, rules.
 packages/store      SQLite persistence (Drizzle, node:sqlite), provider settings. Depends on schema.
 packages/mcp        the MCP server agents talk to. Depends on schema, spec.
 packages/providers  adapters for Claude Code, Codex, Cursor (+ fake). Depends on schema, mcp.
@@ -27,12 +30,12 @@ New packages follow the same rules and are added to this map in the commit that 
 
 ## Dependency direction (enforced by review, not just by taste)
 
-`schema` ← `spec` ← `facts`, `rules` ← `graph`; `schema`, `spec`, `store` ← `mcp` ← `providers` ← `apps/cli`
+`schema` ← `spec` ← `facts`, `rules` ← `graph`, `migrate`; `schema`, `spec`, `store` ← `mcp` ← `providers` ← `apps/cli`
 
 - A package never imports from a package to its right. `apps/cli` is the only place that wires providers, the
   store and the engine together.
 - **The engine decides, the agent reports.** Packages that decide anything about the architecture (`spec`, `facts`,
-  `rules`, `graph`) never import `providers` or `mcp`. `facts` runs the agent only through the
+  `rules`, `graph`, `migrate`) never import `providers` or `mcp`. `facts` runs the agent only through the
   `RunBatch` port that `apps/cli` wires up. An agent hands over facts; code checks them.
   This is what keeps `arch check` free of AI and the same on every run.
 - `apps/cli` contains no business rules. If a command needs a decision (is this spec valid, which rule is

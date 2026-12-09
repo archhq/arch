@@ -14,6 +14,7 @@ import {
   RunKind,
   RunStatus,
   AttemptRole,
+  GateResult,
   AttemptStatus,
   TaskId,
   TaskStatus,
@@ -24,8 +25,10 @@ import type * as t from "./db/schema.ts";
 const parseJson = <S extends z.ZodType>(schema: S, text: string): z.infer<S> =>
   schema.parse(JSON.parse(text));
 
-const parseOptionalJson = (text: string | null): unknown =>
-  text === null ? null : JSON.parse(text);
+const parseOptionalJson = <S extends z.ZodType>(
+  schema: S,
+  text: string | null,
+): z.infer<S> | null => (text === null ? null : parseJson(schema, text));
 
 export const stringifyOptional = (value: unknown): string | null =>
   value === null || value === undefined ? null : JSON.stringify(value);
@@ -62,5 +65,5 @@ export const toAttempt = (row: typeof t.attempts.$inferSelect): TaskAttempt => (
   ...row,
   role: AttemptRole.parse(row.role),
   status: AttemptStatus.parse(row.status),
-  gate: parseOptionalJson(row.gate),
+  gate: parseOptionalJson(GateResult, row.gate),
 });

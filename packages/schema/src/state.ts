@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GateResult } from "./gate.ts";
 import { Impact } from "./impact.ts";
 import { Name, RepoPath } from "./names.ts";
 import { Patch } from "./patch.ts";
@@ -110,7 +111,7 @@ export const TaskAttempt = z.object({
   role: AttemptRole,
   status: AttemptStatus,
   feedback: z.string().nullable(),
-  gate: z.unknown(),
+  gate: GateResult.nullable(),
   agentSessionId: z.string().nullable(),
   startedAt: Timestamp,
   finishedAt: Timestamp.nullable(),

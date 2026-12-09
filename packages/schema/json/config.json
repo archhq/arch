@@ -87,6 +87,14 @@
       "default": {},
       "type": "object",
       "properties": {
+        "setup": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "maxAttempts": {
           "default": 3,
           "type": "integer",

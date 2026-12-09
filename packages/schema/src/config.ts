@@ -26,6 +26,7 @@ export const ValidateCommand = z.strictObject({
 export type ValidateCommand = z.infer<typeof ValidateCommand>;
 
 export const MigrateConfig = z.strictObject({
+  setup: z.array(z.string().min(1)).default([]),
   maxAttempts: z.number().int().min(1).max(MAX_ATTEMPTS).default(3),
   branchPrefix: z
     .string()

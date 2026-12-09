@@ -211,13 +211,20 @@ describe("attempts", () => {
   };
 
   it("records an attempt with the gate report", async () => {
+    const gate = {
+      passed: false,
+      checks: [
+        { id: "rules" as const, name: "rules", ok: false, summary: "1 violation", details: [] },
+      ],
+      feedback: "no-cycles: lobby → persistence → lobby",
+    };
     const task = await newTask();
     const attempt = await store.attempts.create({ taskId: task.id, number: 1, role: "migrate" });
 
     const failed = await store.attempts.update(attempt.id, {
       status: "failed",
       feedback: "no-cycles: lobby → persistence → lobby",
-      gate: { rules: "failed", types: "passed" },
+      gate,
       agentSessionId: "session-1",
       finishedAt: 9,
     });
@@ -225,7 +232,7 @@ describe("attempts", () => {
     expect(attempt).toMatchObject({ status: "running", gate: null, feedback: null });
     expect(failed).toMatchObject({
       status: "failed",
-      gate: { rules: "failed", types: "passed" },
+      gate,
       agentSessionId: "session-1",
     });
   });

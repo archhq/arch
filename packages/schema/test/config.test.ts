@@ -18,7 +18,7 @@ describe("ArchConfig", () => {
       roles: {},
       scan: { include: ["**"], exclude: [], concurrency: 4 },
       validate: [],
-      migrate: { maxAttempts: 3, branchPrefix: DEFAULT_BRANCH_PREFIX },
+      migrate: { setup: [], maxAttempts: 3, branchPrefix: DEFAULT_BRANCH_PREFIX },
       unmapped: "warn",
     });
   });

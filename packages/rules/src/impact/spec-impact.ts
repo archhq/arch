@@ -27,7 +27,7 @@ const evidenceKey = (evidence: Evidence): string =>
       : `spec:${evidence.path}`;
 
 /** Compares violations by what they are about, not by id, so renaming a module does not count as a change. */
-const violationKey = (violation: Violation): string =>
+export const violationKey = (violation: Violation): string =>
   `${violation.rule}|${violation.evidence.map(evidenceKey).sort().join(",")}`;
 
 const renamesOf = (before: Spec, after: Spec): { from: string; to: string }[] => {

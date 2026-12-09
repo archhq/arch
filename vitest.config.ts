@@ -33,6 +33,7 @@ export default defineConfig({
         "packages/facts/src/**": strict,
         "packages/rules/src/**": { lines: 100, branches: 100, functions: 100, statements: 100 },
         "packages/graph/src/**": strict,
+        "packages/migrate/src/**": strict,
         "packages/store/src/**": strict,
         "packages/mcp/src/**": strict,
         "packages/providers/src/**": strict,

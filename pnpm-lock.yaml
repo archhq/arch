@@ -147,6 +147,25 @@ importers:
         specifier: workspace:*
         version: link:../testkit
 
+  packages/migrate:
+    dependencies:
+      '@arch/facts':
+        specifier: workspace:*
+        version: link:../facts
+      '@arch/rules':
+        specifier: workspace:*
+        version: link:../rules
+      '@arch/schema':
+        specifier: workspace:*
+        version: link:../schema
+      '@arch/spec':
+        specifier: workspace:*
+        version: link:../spec
+    devDependencies:
+      '@arch/testkit':
+        specifier: workspace:*
+        version: link:../testkit
+
   packages/providers:
     dependencies:
       '@arch/mcp':
