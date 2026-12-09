@@ -16,3 +16,6 @@ export * from "./run/prepare-resume.ts";
 export * from "./run/run-context.ts";
 export * from "./run/run-migration.ts";
 export * from "./run/types.ts";
+export * from "./report/finish-migration.ts";
+export * from "./report/format-report.ts";
+export * from "./report/migration-report.ts";

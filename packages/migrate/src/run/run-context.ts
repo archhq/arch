@@ -12,7 +12,7 @@ export type RunContext = {
   migration: Migration;
   /** The spec the code is moving to. */
   spec: Spec;
-  config: Pick<ArchConfig, "migrate" | "validate" | "unmapped">;
+  config: Pick<ArchConfig, "migrate" | "validate" | "unmapped" | "scan">;
   store: MigrationStore;
   ports: MigrationPorts;
   signal: AbortSignal;

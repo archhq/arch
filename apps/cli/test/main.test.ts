@@ -3,7 +3,7 @@ import { VERSION, createMain } from "@/app/main.ts";
 import { testContext } from "./helpers.ts";
 
 describe("arch main command", () => {
-  it("is named arch, has a version and the init, scan, check, view, edit, plan, export, providers and mcp commands", async () => {
+  it("is named arch, has a version and the init, scan, check, view, edit, plan, migrate, export, providers and mcp commands", async () => {
     const { ctx } = testContext();
     const main = createMain(ctx);
     const meta = typeof main.meta === "function" ? await main.meta() : await main.meta;
@@ -19,6 +19,7 @@ describe("arch main command", () => {
       "view",
       "edit",
       "plan",
+      "migrate",
       "export",
       "providers",
       "mcp",

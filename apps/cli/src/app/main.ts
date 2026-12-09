@@ -6,6 +6,7 @@ import { editCommand } from "@/app/commands/edit-command.ts";
 import { exportCommand } from "@/app/commands/export-command.ts";
 import { initCommand } from "@/app/commands/init-command.ts";
 import { mcpCommand } from "@/app/commands/mcp-command.ts";
+import { migrateCommand } from "@/app/commands/migrate-command.ts";
 import { planCommand } from "@/app/commands/plan-command.ts";
 import { providersCommand } from "@/app/commands/providers-command.ts";
 import { scanCommand } from "@/app/commands/scan-command.ts";
@@ -27,6 +28,7 @@ export function createMain(ctx: CliContext): CommandDef {
       view: viewCommand(ctx),
       edit: editCommand(ctx),
       plan: planCommand(ctx),
+      migrate: migrateCommand(ctx),
       export: exportCommand(ctx),
       providers: providersCommand(ctx),
       mcp: mcpCommand(ctx),

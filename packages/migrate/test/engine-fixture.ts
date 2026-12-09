@@ -24,14 +24,14 @@ const baseSpec = {
   name: "tiny",
   layers: { order: ["app", "infra"], direction: "inward" },
   modules: {
-    app: { layer: "app", path: "src/app" },
-    infra: { layer: "infra", path: "src/infra" },
+    ui: { layer: "app", path: "src/app" },
+    db: { layer: "infra", path: "src/infra" },
   },
 };
 export const oldSpec = baseSpec;
 export const newSpec = {
   ...baseSpec,
-  rules: [{ id: "app-no-infra", forbid: { from: "app", to: "infra" }, why: "app talks to ports" }],
+  rules: [{ id: "app-no-infra", forbid: { from: "ui", to: "db" }, why: "app talks to ports" }],
 };
 export const parsedNewSpec = Spec.parse(newSpec);
 

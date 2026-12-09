@@ -48,6 +48,7 @@ export function testContext(
   const prompter = createScriptedPrompter(opts.answers ?? []);
   let script: FakeScript = FakeScript.parse({ runs: [] });
   const fakes: FakeAdapter[] = [];
+  const shared = new Map<string, FakeAdapter>();
   const registry = createAdapterRegistry().register({
     ...fakeFactory,
     type: "test-agent",
@@ -58,8 +59,11 @@ export function testContext(
     hidden: false,
     ...(opts.models ? { listModels: async () => opts.models! } : {}),
     create: (profile) => {
-      const f = createFakeAdapter(script, profile);
-      fakes.push(f);
+      const f = shared.get(profile.name) ?? createFakeAdapter(script, profile);
+      if (!shared.has(profile.name)) {
+        shared.set(profile.name, f);
+        fakes.push(f);
+      }
       return {
         type: "test-agent",
         capabilities: f.capabilities,
@@ -92,9 +96,13 @@ export function testContext(
     prompter,
     stdout: () => out,
     stderr: () => err,
-    run: (...argv) => runCli(argv, ctx),
+    run: (...argv) => {
+      shared.clear();
+      return runCli(argv, ctx);
+    },
     script: (s) => {
       script = FakeScript.parse(s);
+      shared.clear();
     },
     fakes,
     cleanup: () => {

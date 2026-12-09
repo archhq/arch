@@ -1,17 +1,12 @@
-import {
-  createEditHandlers,
-  createPlanHandlers,
-  createSpecHandlers,
-  startSessionHost,
-} from "@arch/mcp";
+import { createPlanHandlers, createSpecHandlers, startSessionHost } from "@arch/mcp";
 import { PLAN_SYSTEM_PROMPT } from "@arch/migrate";
 import { type AgentOutcome, runAgent } from "@arch/providers";
 import type { ProviderProfile } from "@arch/schema";
 import type { RulesResult } from "@arch/rules";
 import { sessionsPath } from "@arch/store";
-import { moduleEdges } from "@arch/rules";
 import { adapterFor } from "@/features/provider-setup/lib/adapter-for.ts";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
+import { createReadingHandlers } from "@/app/runners/project/reading-handlers.ts";
 import type { PlanProposals } from "./plan-proposals.ts";
 
 export const PLAN_TIMEOUT_MS = 15 * 60_000;
@@ -26,38 +21,16 @@ export type PlanAgentRequest = {
   proposals: PlanProposals;
 };
 
-const NO_PATCHES = "Patches are not used while planning. Read the violations without a patch.";
-
 /** Runs the plan role with read-only access to the spec, the facts and the rules, and a submit_plan tool. */
 export const runPlanAgent = async (
   ctx: CliContext,
   request: PlanAgentRequest,
 ): Promise<AgentOutcome> => {
-  const { result } = request;
-  const reading = createEditHandlers({
-    facts: () => ({
-      edges: moduleEdges(result.graph).map((edge) => ({
-        from: edge.from,
-        to: edge.to,
-        evidence: edge.evidence.map((fact) => ({
-          file: fact.from,
-          line: fact.line,
-          text: fact.text,
-        })),
-      })),
-      unmapped: result.files.unmapped,
-    }),
-    violations: () => result.violations,
-    impact: () => ({ ok: false, issues: [NO_PATCHES] }),
-    propose: () => ({ kind: "exhausted" }),
-    ask: async () => undefined,
-  });
   const sessionsDir = sessionsPath(ctx.paths);
   const host = await startSessionHost({
     handlers: {
       ...createSpecHandlers(request.specPath),
-      get_facts: reading.get_facts,
-      check_rules: reading.check_rules,
+      ...createReadingHandlers(request.result),
       ...createPlanHandlers(request.proposals.submit),
     },
     dir: sessionsDir,

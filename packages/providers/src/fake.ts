@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { MCP_SERVER_NAME, connectSession, createMcpServer } from "@arch/mcp";
 import { type AgentEvent, type AgentTask, type ProviderProfile, Role } from "@arch/schema";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -17,6 +18,8 @@ export const FakeRun = z.object({
   calls: z
     .array(z.object({ tool: z.string(), args: z.record(z.string(), z.unknown()).default({}) }))
     .default([]),
+  /** Files the run writes under the task's working folder, as an agent with write access would. */
+  writes: z.record(z.string(), z.string()).default({}),
   message: z.string().optional(),
   exitCode: z.number().int().default(0),
   delayMs: z.number().int().min(0).default(0),
@@ -75,6 +78,11 @@ export const createFakeAdapter = (script: FakeScript, profile: Pick<ProviderProf
     }
     if (scripted.delayMs) await sleep(scripted.delayMs, signal);
     for (const event of scripted.events) yield event as AgentEvent;
+    for (const [path, content] of Object.entries(scripted.writes)) {
+      const target = join(task.cwd, path);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, content);
+    }
 
     if (scripted.calls.length) {
       if (!task.mcpSession || !task.mcp)

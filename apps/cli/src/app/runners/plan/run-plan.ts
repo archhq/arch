@@ -114,9 +114,11 @@ export const planMigration = async (
         },
       );
     }
+    const byId = new Map(accepted.plan.tasks.map((task) => [task.id, task]));
     const migration = await record.plan(
       {
-        plan: accepted.plan,
+        // stored in the order they run, so a task that others wait for comes first however it was listed
+        plan: { tasks: accepted.order.map((id) => byId.get(id)!) },
         branchPrefix: config.migrate.branchPrefix,
         baseSha: headSha(paths.root),
         ...(request.proposalId ? { proposalId: request.proposalId } : {}),
@@ -127,7 +129,7 @@ export const planMigration = async (
       paths.specPath,
     );
     const c = colors(ctx.color);
-    const tasks = new Map(accepted.plan.tasks.map((task) => [task.id, task]));
+    const tasks = byId;
     ctx.out(
       `${c.green("✓")} Planned ${plural(tasks.size, "task")} on branch ${migration.branch}\n${accepted.order
         .map((id) => {

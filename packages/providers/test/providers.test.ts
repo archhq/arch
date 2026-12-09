@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSpecHandlers, startSessionHost } from "@arch/mcp";
@@ -336,6 +336,25 @@ describe("fake provider", () => {
     } finally {
       await host.close();
     }
+  });
+
+  it("writes the files of a run under the working folder of the task, as an agent would", async () => {
+    const fake = createFakeAdapter(
+      FakeScript.parse({
+        runs: [
+          {
+            match: { kind: "migrate" },
+            writes: { "src/app/a.ts": "export const a = 1;\n", "docs/notes/b.md": "b\n" },
+          },
+        ],
+      } satisfies FakeScriptInput),
+      { model: null },
+    );
+
+    await collect(fake.run(task({ kind: "migrate", cwd: dir }), new AbortController().signal));
+
+    expect(readFileSync(join(dir, "src", "app", "a.ts"), "utf8")).toBe("export const a = 1;\n");
+    expect(readFileSync(join(dir, "docs", "notes", "b.md"), "utf8")).toBe("b\n");
   });
 
   it("supports repeat, match and messages", async () => {

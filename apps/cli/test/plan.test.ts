@@ -100,6 +100,14 @@ describe("arch plan", () => {
     expect(calls[0]!.task.access).toBe("read");
   });
 
+  it("stores the tasks in the order they run, however the agent listed them", async () => {
+    await setUp(planRun({ tasks: [...goodPlan.tasks].reverse() }));
+
+    expect(await t.run("plan")).toBe(0);
+
+    expect((await latestMigration())?.tasks.map((entry) => entry.key)).toEqual(["T1", "T2"]);
+  });
+
   it("gives up after three plans that do not pass and lists the last problems", async () => {
     await setUp(planRun(badPlan, badPlan, badPlan, goodPlan));
 
