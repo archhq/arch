@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const GateCheckId = z.enum(["files", "scan", "rules", "regressions", "commands"]);
+export const GateCheckId = z.enum(["agent", "files", "scan", "rules", "regressions", "commands"]);
 export type GateCheckId = z.infer<typeof GateCheckId>;
 
 export const GateCheck = z.strictObject({

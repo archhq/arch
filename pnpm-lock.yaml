@@ -165,6 +165,9 @@ importers:
         specifier: workspace:*
         version: link:../spec
     devDependencies:
+      '@arch/store':
+        specifier: workspace:*
+        version: link:../store
       '@arch/testkit':
         specifier: workspace:*
         version: link:../testkit

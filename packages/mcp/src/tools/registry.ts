@@ -4,6 +4,7 @@ import { askUserTool, checkRulesTool, getFactsTool, proposeSpecPatchTool } from 
 import { getSpecTool } from "./get-spec-tool.ts";
 import { proposeSpecTool } from "./propose-spec-tool.ts";
 import { reportEdgesTool } from "./report-edges-tool.ts";
+import { reportTaskDoneTool } from "./report-task-done-tool.ts";
 import { submitPlanTool } from "./submit-plan-tool.ts";
 
 export const TOOLS = {
@@ -15,6 +16,7 @@ export const TOOLS = {
   propose_spec_patch: proposeSpecPatchTool,
   ask_user: askUserTool,
   submit_plan: submitPlanTool,
+  report_task_done: reportTaskDoneTool,
 } as const;
 
 export type ToolName = keyof typeof TOOLS;

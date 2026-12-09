@@ -16,6 +16,7 @@
     "@arch/spec": "workspace:*"
   },
   "devDependencies": {
+    "@arch/store": "workspace:*",
     "@arch/testkit": "workspace:*"
   }
 }

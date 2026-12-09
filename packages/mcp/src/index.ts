@@ -12,4 +12,6 @@ export * from "./tools/propose-spec-tool.ts";
 export * from "./tools/registry.ts";
 export * from "./tools/scan-handlers.ts";
 export * from "./tools/spec-handlers.ts";
+export * from "./tools/task-handlers.ts";
 export * from "./tools/submit-plan-tool.ts";
+export * from "./tools/report-task-done-tool.ts";

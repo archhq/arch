@@ -45,7 +45,7 @@ export type MigrationPatch = Partial<
 >;
 
 export type TaskPatch = Partial<
-  Pick<MigrationTask, "status" | "commitSha" | "startedAt" | "finishedAt">
+  Pick<MigrationTask, "status" | "goal" | "commitSha" | "startedAt" | "finishedAt">
 >;
 
 export type NewAttempt = {
