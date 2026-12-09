@@ -12,13 +12,15 @@ import { type EditRow, editReviewRows } from "@/features/edit/lib/edit-review-ro
 import type { EditDecision } from "@/features/edit/model/edit-decision.ts";
 import { viewNotice } from "@/features/graph/lib/view-notice.ts";
 import { loadProjectConfig, loadProjectSpec } from "@/app/runners/project/load-project.ts";
+import { runMigrateCommand } from "@/app/runners/migrate/run-migrate.ts";
+import { planMigration } from "@/app/runners/plan/run-plan.ts";
 import { roleProvider } from "@/app/runners/scan/role-provider.ts";
 import { specGraph } from "@/app/runners/view/load-diff.ts";
 import type { EditState } from "./edit-ports.ts";
 import { type EditRecord, openEditRecord } from "./edit-record.ts";
 import { type PatchOutcome, proposePatch } from "./propose-patch.ts";
 
-export type EditArgs = { prompt?: string; yes?: boolean };
+export type EditArgs = { prompt?: string; yes?: boolean; migrate?: boolean };
 
 const promptOf = (args: EditArgs): string => {
   const prompt = args.prompt?.trim();
@@ -39,7 +41,8 @@ const decide = async (
     return launchEditReview(rows);
   }
   ctx.out(`${rows.map((row) => row.text).join("\n")}\n`);
-  return args.yes ? { kind: "apply" } : undefined;
+  if (!args.yes) return undefined;
+  return args.migrate ? { kind: "migrate" } : { kind: "apply" };
 };
 
 const askUser =
@@ -151,6 +154,17 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
         await record.decide(proposalId, "rejected");
         ctx.err("Discarded; arch/spec.js is unchanged.\n");
         return EXIT.cancelled;
+      }
+      if (decision.kind === "migrate") {
+        await record.decide(proposalId, "approved");
+        const planned = await planMigration(ctx, paths, config, {
+          before: state.spec,
+          after: accepted.after,
+          patch: accepted.patch,
+          proposalId,
+        });
+        if (planned.exitCode !== EXIT.ok || !planned.migration) return planned.exitCode;
+        return runMigrateCommand(ctx, {});
       }
       if (decision.kind === "apply") {
         const written = await writeSpecFile(paths.specPath, state.spec, accepted.after);

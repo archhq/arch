@@ -89,6 +89,17 @@ describe("arch edit", () => {
     expect((await latestProposal())?.status).toBe("approved");
   });
 
+  it("approves and migrates without touching arch/spec.js, and says when no code has to move", async () => {
+    setUp(editRun(propose(goodPatch)));
+    const before = readFileSync(join(repo.root, "arch", "spec.js"), "utf8");
+
+    expect(await t.run("edit", "keep the domain pure", "--yes", "--migrate")).toBe(0);
+
+    expect(t.stdout()).toContain("Nothing to migrate: the code already matches the spec.");
+    expect(readFileSync(join(repo.root, "arch", "spec.js"), "utf8")).toBe(before);
+    expect((await latestProposal())?.status).toBe("approved");
+  });
+
   it("gives up after three invalid patches and lists the last problems", async () => {
     setUp(editRun(propose(badPatch), propose(badPatch), propose(badPatch), propose(goodPatch)));
 

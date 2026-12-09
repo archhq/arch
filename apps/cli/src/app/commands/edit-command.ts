@@ -11,12 +11,18 @@ export const editCommand = (ctx: CliContext) =>
     },
     args: {
       prompt: { type: "positional", required: false, description: "What to change, in your words" },
+      migrate: {
+        type: "boolean",
+        description:
+          "With --yes: also plan and run the migration, without applying the spec to your working copy",
+      },
       yes: { type: "boolean", description: "Apply the patch without review (outside a terminal)" },
     },
     run: async ({ args }) => {
       process.exitCode = await runEditCommand(ctx, {
         ...(args.prompt === undefined ? {} : { prompt: args.prompt }),
         ...(args.yes ? { yes: true } : {}),
+        ...(args.migrate ? { migrate: true } : {}),
       });
     },
   });

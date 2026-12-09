@@ -73,7 +73,7 @@ describe("EditReviewView", () => {
         moved: storage infra → domain
         with other dependencies: poker
       ! arch/spec.js was rewritten from scratch
-      a apply to arch/spec.js · d diff · c change · ↑↓/jk scroll · q/esc discard"
+      a apply · m approve & migrate · d diff · c change · ↑↓/jk scroll · q/esc discard"
     `);
   });
 
@@ -90,7 +90,7 @@ describe("EditReviewView", () => {
         1. move module storage to domain
         2. set deps of poker to storage
         3. add module bots in application at src/app/bots
-      a apply to arch/spec.js · d diff · c change · ↑↓/jk scroll · q/esc discard"
+      a apply · m approve & migrate · d diff · c change · ↑↓/jk scroll · q/esc discard"
     `);
   });
 
