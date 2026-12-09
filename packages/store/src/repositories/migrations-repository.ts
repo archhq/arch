@@ -16,7 +16,7 @@ export const createMigrationsRepository = (db: Db): Repositories["migrations"] =
     get,
     async create(input) {
       const row = {
-        id: newId(),
+        id: input.id ?? newId(),
         proposalId: input.proposalId ?? null,
         branch: input.branch,
         worktreePath: input.worktreePath,

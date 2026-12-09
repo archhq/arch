@@ -34,6 +34,7 @@ export type NewProposal = {
 export type ProposalPatch = Partial<Pick<Proposal, "status" | "impact" | "decidedAt">>;
 
 export type NewMigration = {
+  id?: string;
   proposalId?: string | null;
   branch: string;
   worktreePath: string;

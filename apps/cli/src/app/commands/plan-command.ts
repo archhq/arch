@@ -1,0 +1,21 @@
+import { defineCommand } from "citty";
+import type { CliContext } from "@/shared/lib/cli-context.ts";
+import { runPlanCommand } from "@/app/runners/plan/run-plan.ts";
+
+export const planCommand = (ctx: CliContext) =>
+  defineCommand({
+    meta: {
+      name: "plan",
+      description:
+        "Turn the change in arch/spec.js (against HEAD) into a plan of tasks for arch migrate",
+    },
+    args: {
+      print: {
+        type: "boolean",
+        description: "Print the prompt the plan agent would get, without running an agent",
+      },
+    },
+    run: async ({ args }) => {
+      process.exitCode = await runPlanCommand(ctx, args.print ? { print: true } : {});
+    },
+  });

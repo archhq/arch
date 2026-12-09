@@ -66,6 +66,9 @@ importers:
       '@arch/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp
+      '@arch/migrate':
+        specifier: workspace:*
+        version: link:../../packages/migrate
       '@arch/providers':
         specifier: workspace:*
         version: link:../../packages/providers

@@ -3,7 +3,10 @@ import type { ToolReply } from "./define-tool.ts";
 import type { ProposeSpecInput } from "./propose-spec-tool.ts";
 import type { ToolHandlers } from "./registry.ts";
 
-type ProposalSubject = { subject?: "spec" | "patch"; tool?: "propose_spec" | "propose_spec_patch" };
+type ProposalSubject = {
+  subject?: "spec" | "patch" | "plan";
+  tool?: "propose_spec" | "propose_spec_patch" | "submit_plan";
+};
 
 export type ProposalOutcome =
   | ({ kind: "accepted"; notes: string[] } & ProposalSubject)
