@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { checkFreshness, readFacts, readProjectSources } from "@arch/facts";
-import { buildPlanPrompt, diffToOperations, PLAN_SYSTEM_PROMPT } from "@arch/migrate";
+import { PLAN_SYSTEM_PROMPT, buildPlanPrompt, diffToOperations, git } from "@arch/migrate";
 import { checkRules, specImpact } from "@arch/rules";
 import type { ArchConfig, Migration, Patch, Spec } from "@arch/schema";
 import { type ProjectPaths, findProjectRoot, projectPaths, writeSpecFile } from "@arch/spec";
@@ -8,7 +8,6 @@ import type { CliContext } from "@/shared/lib/cli-context.ts";
 import { colors } from "@/shared/lib/colors.ts";
 import { CliError, EXIT } from "@/shared/lib/errors.ts";
 import { plural } from "@/shared/lib/format.ts";
-import { git } from "@/shared/lib/git.ts";
 import { viewNotice } from "@/features/graph/lib/view-notice.ts";
 import { loadProjectConfig, loadProjectSpec } from "@/app/runners/project/load-project.ts";
 import { roleProvider } from "@/app/runners/scan/role-provider.ts";
