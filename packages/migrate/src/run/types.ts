@@ -65,6 +65,10 @@ export type MigrationPorts = {
   runCommand: RunCommand;
   decide(request: PauseRequest): Promise<PauseDecision>;
   onEvent?(event: MigrationEvent): void;
+  /** Resolves when the run may go on: the person asked to pause after the current step, and has not resumed yet. */
+  waitIfPaused?(): Promise<void>;
+  /** True once the person asked to stop after the current task. */
+  shouldStop?(): boolean;
   env?: NodeJS.ProcessEnv;
 };
 

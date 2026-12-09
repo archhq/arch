@@ -100,6 +100,7 @@ export const executeTask = async (
   };
 
   for (;;) {
+    await ports.waitIfPaused?.();
     if (ctx.signal.aborted) return stop(undefined);
     let attempt: TaskAttempt;
     let run: TaskRunResult | undefined;

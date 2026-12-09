@@ -260,6 +260,38 @@ describe("runTasks", () => {
     expect(engine.pauses).toEqual([]);
   });
 
+  it("waits while the person has paused, and goes on when they resume", async () => {
+    engine = await setUpEngine(plan(task("T1")), { runs: [fixA] });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let waits = 0;
+    engine.ports.waitIfPaused = async () => {
+      waits++;
+      if (waits === 1) await held;
+    };
+    const running = runTasks(engine.context());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(engine.requests).toEqual([]);
+    release();
+
+    expect((await running).completed).toBe(true);
+    expect(waits).toBe(2);
+  });
+
+  it("stops after the current task when the person asks, and leaves the rest pending", async () => {
+    engine = await setUpEngine(plan(task("T1"), task("T2", { files: ["src/app/b.ts"] })), {
+      runs: [fixA, fixB],
+    });
+    engine.ports.shouldStop = () => engine.events.some((event) => event.type === "task.committed");
+
+    const progress = await runTasks(engine.context());
+
+    expect(progress).toMatchObject({ stopped: true, committed: ["T1"], blocked: ["T2"] });
+    expect(engine.requests).toHaveLength(1);
+    expect((await engine.tasks()).map((entry) => entry.status)).toEqual(["committed", "pending"]);
+  });
+
   it("stops before starting a task when already interrupted", async () => {
     engine = await setUpEngine(plan(task("T1")), { runs: [] });
     engine.controller.abort();

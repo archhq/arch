@@ -29,6 +29,11 @@ export const runTasks = async (ctx: RunContext, options: RunOptions = {}): Promi
   for (const [index, listed] of tasks.entries()) {
     const task = state.get(listed.key)!;
     if (isDone(task)) continue;
+    await ctx.ports.waitIfPaused?.();
+    if (ctx.ports.shouldStop?.()) {
+      stopped = true;
+      break;
+    }
     const waitsFor = task.dependsOn.some((key) => state.get(key)?.status !== "committed");
     if (waitsFor) {
       blocked.push(task.key);

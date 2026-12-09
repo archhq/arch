@@ -53,16 +53,18 @@ const pickMigration = async (store: SqliteStore, args: MigrateArgs): Promise<Mig
   );
 };
 
-const abortOnInterrupt = (): { signal: AbortSignal; release(): void } => {
+const abortOnInterrupt = (): { signal: AbortSignal; abort(): void; release(): void } => {
   const controller = new AbortController();
   const abort = () => controller.abort();
   process.once("SIGINT", abort);
-  return { signal: controller.signal, release: () => process.off("SIGINT", abort) };
+  return { signal: controller.signal, abort, release: () => process.off("SIGINT", abort) };
 };
 
 type Screen = {
   onEvent(event: MigrationEvent): void;
   decide(request: PauseRequest): Promise<PauseDecision>;
+  waitIfPaused?(): Promise<void>;
+  shouldStop?(): boolean;
   close(): Promise<void>;
 };
 
@@ -84,10 +86,17 @@ const openScreen = async (
   ctx: CliContext,
   migration: Migration,
   args: MigrateArgs,
+  store: SqliteStore,
+  quit: () => void,
 ): Promise<Screen> => {
   if (args.json || !ctx.interactive) return lineScreen(ctx, migration);
   const { launchMigrateScreen } = await import("@/app/runners/migrate/launch-migrate.tsx");
-  return launchMigrateScreen(migration);
+  const tasks = await store.tasks.listByMigration(migration.id);
+  return launchMigrateScreen({
+    tasks: tasks.map((task) => ({ key: task.key, title: task.title, status: task.status })),
+    onQuit: quit,
+    describe: formatEvent,
+  });
 };
 
 const loadWorktreeSpec = async (worktree: string): Promise<Spec> => {
@@ -140,7 +149,7 @@ export const runMigrateCommand = async (ctx: CliContext, args: MigrateArgs): Pro
       fix: roleProvider(ctx, "fix", config),
     };
     const scanProfile = roleProvider(ctx, "scan", config);
-    screen = await openScreen(ctx, migration, args);
+    screen = await openScreen(ctx, migration, args, store, interrupt.abort);
     const ports: MigrationPorts = {
       runTask: createTaskRunner(ctx, { profiles, spec, unmapped: config.unmapped }),
       scan: createWorktreeScan(ctx, {
@@ -151,6 +160,8 @@ export const runMigrateCommand = async (ctx: CliContext, args: MigrateArgs): Pro
       }),
       runCommand: runShellCommand,
       decide: screen.decide,
+      ...(screen.waitIfPaused ? { waitIfPaused: screen.waitIfPaused } : {}),
+      ...(screen.shouldStop ? { shouldStop: screen.shouldStop } : {}),
       onEvent: screen.onEvent,
     };
     const run = createRunContext({
