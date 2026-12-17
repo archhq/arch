@@ -193,12 +193,14 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
       if (decision.kind === "migrate" || decision.kind === "approve") {
         if (ctx.interactive && !(await confirmStart(ctx, paths.root))) continue;
         await record.decide(proposalId, "approved");
-        const planned = await planMigration(ctx, paths, config, {
-          before: state.spec,
-          after: accepted.after,
-          patch: accepted.patch,
-          proposalId,
-        });
+        const planned = await planMigration(
+          ctx,
+          paths,
+          config,
+          { before: state.spec, after: accepted.after, patch: accepted.patch, proposalId },
+          // what already breaks a rule is planned with the change, so the code ends up matching the spec
+          { fix: true },
+        );
         if (planned.exitCode !== EXIT.ok) return planned.exitCode;
         if (!planned.migration) {
           if (decision.kind === "approve")

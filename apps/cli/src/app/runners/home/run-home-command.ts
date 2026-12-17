@@ -3,7 +3,6 @@ import { CliError } from "@/shared/lib/errors.ts";
 import { PromptCancelled } from "@/shared/lib/prompter.ts";
 import { failureNotice, outputNotice } from "@/features/home/lib/command-notice.ts";
 import { runEditCommand } from "@/app/runners/edit/run-edit.ts";
-import { fixViolations } from "./fix-violations.ts";
 import { manageProviders } from "./manage-providers.ts";
 import { updateIndex } from "./update-index.ts";
 
@@ -19,7 +18,6 @@ const printed =
 
 const HANDLERS: Record<string, Handler> = {
   e: (ctx, text) => printed((captured) => runEditCommand(captured, { prompt: text }))(ctx, text),
-  m: printed(fixViolations),
   u: (ctx) => updateIndex(ctx),
   p: printed(manageProviders),
 };

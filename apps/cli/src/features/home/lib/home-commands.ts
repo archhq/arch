@@ -4,14 +4,8 @@ export const HOME_COMMANDS: readonly GraphCommand[] = [
   {
     key: "e",
     label: "edit",
-    help: "change the architecture with a prompt, review it, apply or migrate",
+    help: "say what to change: see the proposed graph, approve, and the code is migrated in a branch",
     asks: "what should change",
-    isInFooter: true,
-  },
-  {
-    key: "m",
-    label: "migrate",
-    help: "move the code to the spec: plan the violations and run the tasks in a branch",
     isInFooter: true,
   },
   {

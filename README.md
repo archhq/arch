@@ -42,8 +42,9 @@ drafts `arch/spec.js` when there is none (you review the draft), keeps the index
 graph with the violations. From the graph: `e` says what you do not like in the setup; the agent proposes a
 change and you see the graph as it will be after, with what changed marked. Press `a` to approve: the agent plans
 the work, rewrites the code task by task in a branch of its own while you watch, and the branch is merged back, so
-you land on the graph again with the new spec. `r` asks for a different proposal, `esc` drops it. Also `m` migrate
-the code to the spec (fixes violations that are already there), `u` update the index, `w` open the graph in the
+you land on the graph again with the new spec. `r` asks for a different proposal, `esc` drops it. What already
+breaks a rule is planned together with your change, so there is no separate migrate key: to fix violations, say
+so with `e`. Also `u` update the index, `w` open the graph in the
 browser, `p` providers, `f` flows, `r` rules, `enter` zoom into a layer, a module and its evidence, `?` every key.
 The commands below do the same one step at a time, and are what scripts and CI use.
 
