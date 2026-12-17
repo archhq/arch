@@ -1,6 +1,9 @@
 import type { MigrationEvent, PauseDecision, PauseRequest } from "@arch/migrate";
-import type { TaskStatus } from "@arch/schema";
-import { createMigrateStore } from "@/features/migrate/model/migrate-state.ts";
+import {
+  type MigrateMeta,
+  type TaskSeed,
+  createMigrateStore,
+} from "@/features/migrate/model/migrate-state.ts";
 import { type TuiStreams, openTui } from "@/shared/ui/render-full-screen.tsx";
 import { MigrateView } from "@/views/migrate/migrate-view.tsx";
 
@@ -13,7 +16,8 @@ export type MigrateScreen = {
 };
 
 export type MigrateScreenOptions = {
-  tasks: { key: string; title: string; status: TaskStatus }[];
+  tasks: TaskSeed[];
+  meta?: MigrateMeta;
   /** Called when the person quits; the run is interrupted. */
   onQuit(): void;
   /** Lines the event formatter made, for the log. */
@@ -22,7 +26,7 @@ export type MigrateScreenOptions = {
 };
 
 export const launchMigrateScreen = (options: MigrateScreenOptions): MigrateScreen => {
-  const store = createMigrateStore(options.tasks);
+  const store = createMigrateStore(options.tasks, options.meta ?? null);
   let isPaused = false;
   let stopAfterTask = false;
   let release: (() => void) | undefined;
@@ -58,6 +62,7 @@ export const launchMigrateScreen = (options: MigrateScreenOptions): MigrateScree
   );
   return {
     onEvent: (event) => {
+      store.dispatch({ type: "ui.clock", at: Date.now() });
       store.dispatch(event);
       const line = options.describe(event);
       if (line !== undefined) store.dispatch({ type: "ui.log", line });

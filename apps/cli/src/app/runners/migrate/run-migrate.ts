@@ -23,6 +23,7 @@ import { CliError, EXIT } from "@/shared/lib/errors.ts";
 import { formatEvent } from "@/features/migrate/lib/format-event.ts";
 import { loadProjectConfig } from "@/app/runners/project/load-project.ts";
 import { migrationDir, stagedSpecPath } from "@/app/runners/plan/plan-record.ts";
+import type { MigrateMeta } from "@/features/migrate/model/migrate-state.ts";
 import { roleProvider } from "@/app/runners/scan/role-provider.ts";
 import { createTaskRunner } from "./task-agent.ts";
 import { createWorktreeScan } from "./worktree-scan.ts";
@@ -82,12 +83,19 @@ const openScreen = async (
   args: MigrateArgs,
   store: SqliteStore,
   quit: () => void,
+  meta: MigrateMeta,
 ): Promise<Screen> => {
   if (args.json || !ctx.interactive) return lineScreen(ctx, migration);
   const { launchMigrateScreen } = await import("@/app/runners/migrate/launch-migrate.tsx");
   const tasks = await store.tasks.listByMigration(migration.id);
   return launchMigrateScreen({
-    tasks: tasks.map((task) => ({ key: task.key, title: task.title, status: task.status })),
+    tasks: tasks.map((task) => ({
+      key: task.key,
+      title: task.title,
+      status: task.status,
+      dependsOn: task.dependsOn,
+    })),
+    meta,
     onQuit: quit,
     describe: formatEvent,
   });
@@ -143,7 +151,12 @@ export const runMigrateCommand = async (ctx: CliContext, args: MigrateArgs): Pro
       fix: roleProvider(ctx, "fix", config),
     };
     const scanProfile = roleProvider(ctx, "scan", config);
-    screen = await openScreen(ctx, migration, args, store, interrupt.abort);
+    screen = await openScreen(ctx, migration, args, store, interrupt.abort, {
+      branch: migration.branch,
+      migrateRole: profiles.migrate.name,
+      fixRole: profiles.fix.name,
+      maxAttempts: config.migrate.maxAttempts,
+    });
     const ports: MigrationPorts = {
       runTask: createTaskRunner(ctx, { profiles, spec, unmapped: config.unmapped }),
       scan: createWorktreeScan(ctx, {
