@@ -205,3 +205,15 @@ describe("outputTail", () => {
     expect(outputTail("one\ntwo", 3)).toBe("one\ntwo");
   });
 });
+
+describe("createWorktree without a spec change", () => {
+  it("still makes the spec commit, so every task is one commit after it", async () => {
+    const input = setUp();
+    repo.write({ "staged.js": "export default { old: true };\n" });
+
+    await createWorktree({ ...input, setup: [] });
+
+    expect(mustGit(input.path, ["log", "-1", "--format=%s"], env)).toBe(SPEC_COMMIT_MESSAGE);
+    expect(mustGit(input.path, ["rev-parse", "HEAD~1"], env)).toBe(input.baseSha);
+  });
+});

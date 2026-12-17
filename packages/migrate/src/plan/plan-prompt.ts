@@ -27,7 +27,7 @@ export type PlanPromptInput = {
 
 export const buildPlanPrompt = ({ operations, impact, feedback }: PlanPromptInput): string => {
   const sections = [
-    `The spec changed. On the current code: ${impact.summary}.`,
+    `The code has to match the spec. On the current code: ${impact.summary}.`,
     `What has to happen to the code, in order:\n${
       operations.length > 0
         ? operations.map((op, index) => `${index + 1}. ${describeOperation(op)}`).join("\n")

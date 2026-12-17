@@ -19,3 +19,4 @@ export * from "./run/types.ts";
 export * from "./report/finish-migration.ts";
 export * from "./report/format-report.ts";
 export * from "./report/migration-report.ts";
+export * from "./diff/with-existing-violations.ts";

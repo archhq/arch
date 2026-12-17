@@ -39,10 +39,11 @@ export const createWorktree = async (input: CreateWorktreeInput): Promise<Worktr
   const { root, path, branch, baseSha, env } = input;
   mustGit(root, ["worktree", "add", "-b", branch, path, baseSha], env);
   try {
+    mkdirSync(join(path, "arch"), { recursive: true });
     copyFileSync(input.stagedSpec, join(path, "arch", "spec.js"));
     copyIn(root, path, "arch/facts.json");
     mustGit(path, ["add", "arch"], env);
-    mustGit(path, ["commit", "-q", "-m", SPEC_COMMIT_MESSAGE], env);
+    mustGit(path, ["commit", "-q", "--allow-empty", "-m", SPEC_COMMIT_MESSAGE], env);
     const specCommit = mustGit(path, ["rev-parse", "HEAD"], env);
     const run = input.runCommand ?? runShellCommand;
     for (const command of input.setup) {
