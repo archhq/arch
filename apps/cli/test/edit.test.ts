@@ -100,6 +100,15 @@ describe("arch edit", () => {
     expect((await latestProposal())?.status).toBe("approved");
   });
 
+  it("accepts a patch with no ops when only the code has to change", async () => {
+    setUp(editRun(propose({ rationale: "domain imports notify, the spec is right", ops: [] })));
+
+    expect(await t.run("edit", "fix domain-pure", "--yes")).toBe(0);
+
+    expect(t.stdout()).toContain("Changes to arch/spec.js (0 ops)");
+    expect((await latestProposal())?.status).toBe("approved");
+  });
+
   it("gives up after three invalid patches and lists the last problems", async () => {
     setUp(editRun(propose(badPatch), propose(badPatch), propose(badPatch), propose(goodPatch)));
 

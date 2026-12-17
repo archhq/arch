@@ -120,9 +120,10 @@ export const PatchOp = z.discriminatedUnion("op", [
 ]);
 export type PatchOp = z.infer<typeof PatchOp>;
 
+/** No ops is a valid patch: the spec already says the right thing and the code has to change to match it. */
 export const Patch = z.strictObject({
   rationale: z.string().min(1).max(1000),
-  ops: z.array(PatchOp).min(1).max(MAX_PATCH_OPS),
+  ops: z.array(PatchOp).max(MAX_PATCH_OPS),
 });
 export type Patch = z.infer<typeof Patch>;
 export type PatchInput = z.input<typeof Patch>;

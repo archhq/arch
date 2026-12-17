@@ -92,7 +92,7 @@ export const ProposalView = ({
       </Text>
       <Text>{why}</Text>
       {shown.length === 0 && (
-        <Text color={theme.muted}>No changes to modules, dependencies or flows.</Text>
+        <Text color={theme.muted}>The spec stays as it is: only the code changes.</Text>
       )}
       {shown.map((line) => (
         <Text key={line} wrap="truncate" color={theme.accent}>

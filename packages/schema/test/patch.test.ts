@@ -95,10 +95,8 @@ describe("Patch", () => {
     ).toEqual(['ops[0]: Unrecognized key: "force"']);
   });
 
-  it("rejects a patch with no operations", () => {
-    expect(issuesOf(Patch, { rationale: "r", ops: [] })).toEqual([
-      "ops: Too small: expected array to have >=1 items",
-    ]);
+  it("accepts a patch with no operations: the spec is right and the code has to change", () => {
+    expect(issuesOf(Patch, { rationale: "the code imports notify", ops: [] })).toEqual([]);
   });
 
   it("rejects a patch with too many operations", () => {
