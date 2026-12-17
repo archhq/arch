@@ -19,6 +19,7 @@ import { withBusy } from "@/app/runners/home/with-busy.ts";
 import { roleProvider } from "@/app/runners/scan/role-provider.ts";
 import { specGraph } from "@/app/runners/view/load-diff.ts";
 import { mergeMigration } from "@/app/runners/migrate/merge-migration.ts";
+import { type EarlyPlan, dropPlan, planEarly } from "./early-plan.ts";
 import type { ProposalShown } from "./launch-edit.tsx";
 import type { EditState } from "./edit-ports.ts";
 import { type EditRecord, openEditRecord } from "./edit-record.ts";
@@ -166,6 +167,14 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
         accepted.impact,
       );
       const rows = editReviewRows(accepted.patch, accepted.impact);
+      const early: EarlyPlan | undefined = ctx.interactive
+        ? await planEarly(ctx, paths, config, {
+            before: state.spec,
+            after: accepted.after,
+            patch: accepted.patch,
+            proposalId,
+          })
+        : undefined;
       const decision = await decide(
         ctx,
         {
@@ -175,6 +184,8 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
             request,
             rationale: accepted.patch.rationale,
             impact: accepted.impact.summary,
+            tasks: early?.tasks ?? [],
+            ...(early?.note ? { note: early.note } : {}),
           }),
         },
         args,
@@ -185,6 +196,8 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
         );
         return EXIT.error;
       }
+      if (decision.kind !== "approve" && early?.migration)
+        await dropPlan(paths.root, early.migration, ctx.now());
       if (decision.kind === "discard") {
         await record.decide(proposalId, "rejected");
         ctx.err("Discarded; arch/spec.js is unchanged.\n");
@@ -193,14 +206,17 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
       if (decision.kind === "migrate" || decision.kind === "approve") {
         if (ctx.interactive && !(await confirmStart(ctx, paths.root))) continue;
         await record.decide(proposalId, "approved");
-        const planned = await planMigration(
-          ctx,
-          paths,
-          config,
-          { before: state.spec, after: accepted.after, patch: accepted.patch, proposalId },
-          // what already breaks a rule is planned with the change, so the code ends up matching the spec
-          { fix: true },
-        );
+        const planned =
+          early?.migration || (early && !early.note)
+            ? { exitCode: EXIT.ok, ...(early.migration ? { migration: early.migration } : {}) }
+            : await planMigration(
+                ctx,
+                paths,
+                config,
+                { before: state.spec, after: accepted.after, patch: accepted.patch, proposalId },
+                // what already breaks a rule is planned with the change, so the code ends up matching the spec
+                { fix: true },
+              );
         if (planned.exitCode !== EXIT.ok) return planned.exitCode;
         if (!planned.migration) {
           if (decision.kind === "approve")

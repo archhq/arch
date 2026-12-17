@@ -10,6 +10,8 @@ export type ProposalShown = {
   request: string;
   rationale: string;
   impact: string;
+  tasks: { key: string; title: string; dependsOn: string[] }[];
+  note?: string;
 };
 
 export const launchProposal = async (

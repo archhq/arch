@@ -20,11 +20,17 @@ type Props = {
   request: string;
   rationale: string;
   impact: string;
+  tasks: { key: string; title: string; dependsOn: string[] }[];
+  note?: string;
   onDecide: (decision: EditDecision) => void;
 };
 
 const MAX_CHANGE_ROWS = 6;
 const MAX_RATIONALE_ROWS = 4;
+const MAX_TASK_ROWS = 5;
+
+const taskLine = (task: Props["tasks"][number]): string =>
+  `  ${task.key}  ${task.title}${task.dependsOn.length > 0 ? `  (after ${task.dependsOn.join(", ")})` : ""}`;
 /** Title, "After" line and footer, and one row kept free so the last line never scrolls the screen. */
 const CHROME_ROWS = 4;
 
@@ -33,7 +39,15 @@ const clip = (text: string, width: number, rows: number): string =>
 
 export const PROPOSAL_START: DiffState = { mode: "after", x: 0, y: 0 };
 
-export const ProposalView = ({ views, request, rationale, impact, onDecide }: Props) => {
+export const ProposalView = ({
+  views,
+  request,
+  rationale,
+  impact,
+  tasks,
+  note,
+  onDecide,
+}: Props) => {
   const { width, height } = useScreen();
   const [view, setView] = useState(PROPOSAL_START);
   const [mode, setMode] = useState<ProposalMode>("review");
@@ -42,6 +56,8 @@ export const ProposalView = ({ views, request, rationale, impact, onDecide }: Pr
   const cells = useMemo(() => paintLayout(side.layout, side.graph, side.styles), [side]);
   const shown = views.lines.slice(0, MAX_CHANGE_ROWS);
   const hidden = views.lines.length - shown.length;
+  const shownTasks = tasks.slice(0, MAX_TASK_ROWS);
+  const planRows = note ? 1 : 1 + shownTasks.length + (tasks.length > shownTasks.length ? 1 : 0);
   const why = clip(rationale, Math.max(1, width), MAX_RATIONALE_ROWS);
   const whyRows = Math.ceil(why.length / Math.max(1, width));
   const gridHeight = Math.max(
@@ -49,6 +65,7 @@ export const ProposalView = ({ views, request, rationale, impact, onDecide }: Pr
     height -
       CHROME_ROWS -
       whyRows -
+      planRows -
       Math.max(1, shown.length + (hidden > 0 ? 1 : 0)) -
       (mode === "feedback" ? 1 : 0),
   );
@@ -83,6 +100,26 @@ export const ProposalView = ({ views, request, rationale, impact, onDecide }: Pr
         </Text>
       ))}
       {hidden > 0 && <Text color={theme.muted}>{`… ${hidden} more`}</Text>}
+      {note ? (
+        <Text
+          color={theme.warning}
+          wrap="truncate"
+        >{`Plan unavailable: ${note}. Approving plans it then.`}</Text>
+      ) : (
+        <Text color={theme.accent} wrap="truncate">
+          {tasks.length === 0
+            ? "Plan · the code already fits, approving only writes the spec"
+            : `Plan · ${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}, run in a branch of their own`}
+        </Text>
+      )}
+      {shownTasks.map((task) => (
+        <Text key={task.key} wrap="truncate">
+          {taskLine(task)}
+        </Text>
+      ))}
+      {tasks.length > shownTasks.length && (
+        <Text color={theme.muted}>{`  … ${tasks.length - shownTasks.length} more`}</Text>
+      )}
       <Text wrap="truncate">
         <Text
           color={theme.accent}

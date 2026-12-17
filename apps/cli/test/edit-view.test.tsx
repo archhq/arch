@@ -50,6 +50,10 @@ const review = (columns: number, rowsOnScreen = 40) => {
       request="keep the domain pure"
       rationale={patch.rationale}
       impact={impact.summary}
+      tasks={[
+        { key: "T1", title: "Move storage into the domain", dependsOn: [] },
+        { key: "T2", title: "Add the bots module", dependsOn: ["T1"] },
+      ]}
       onDecide={(decision) => decisions.push(decision)}
     />,
     columns,
@@ -85,6 +89,9 @@ describe("ProposalView", () => {
       module poker changed: deps
       dependency bots → poker added
       dependency poker → storage added
+      Plan · 2 tasks, run in a branch of their own
+        T1  Move storage into the domain
+        T2  Add the bots module  (after T1)
       After · +0 violations, 3 resolved, 0 files to change, 3 modules changed
       ──────────────────────────────────────────────────────────────────────────────────────────────────── transport
 
@@ -109,9 +116,6 @@ describe("ProposalView", () => {
                  ┌─────────┐      ┌───────┐
                  │ storage │◀─────┤ poker │
                  └─────────┘      └───────┘
-
-
-
 
 
 
