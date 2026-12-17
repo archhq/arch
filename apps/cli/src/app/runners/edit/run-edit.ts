@@ -84,6 +84,20 @@ const editState = async (ctx: CliContext) => {
   };
 };
 
+const MAX_AGENT_WORDS = 400;
+
+/** What the agent did say when it never proposed: its own words, or why it stopped. */
+const silentAgent = ({ agent, issues }: PatchOutcome): string => {
+  const said = agent.message?.trim();
+  const why = [
+    `exit code ${agent.exitCode}`,
+    ...(agent.errors.length > 0 ? agent.errors : issues),
+  ].join("; ");
+  return said
+    ? `The agent said:\n${said.split(/\s+/).slice(0, MAX_AGENT_WORDS).join(" ")}\n(${why}). Answer it in a new request, or be more specific.`
+    : `It stopped without a message (${why}). Try again, or be more specific.`;
+};
+
 const runAndRecord = async (
   ctx: CliContext,
   record: EditRecord,
@@ -95,6 +109,11 @@ const runAndRecord = async (
   const outcome = await withBusy(ctx, title, run);
   await record.finish(runId, outcome.agent, outcome.accepted !== undefined);
   if (outcome.accepted) return { ...outcome, runId };
+  if (outcome.attempts === 0) {
+    throw new CliError(`arch: the edit agent ended without proposing a patch`, {
+      hint: silentAgent(outcome),
+    });
+  }
   throw new CliError(
     `arch: the edit agent did not propose a valid patch after ${plural(outcome.attempts, "attempt")}`,
     {
