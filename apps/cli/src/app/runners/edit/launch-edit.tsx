@@ -1,18 +1,25 @@
 import type { AskUserInput } from "@arch/mcp";
-import type { EditRow } from "@/features/edit/lib/edit-review-rows.ts";
+import type { DiffViews } from "@arch/graph";
 import type { EditDecision } from "@/features/edit/model/edit-decision.ts";
 import { type TuiStreams, openTui } from "@/shared/ui/render-full-screen.tsx";
-import { EditReviewView } from "@/views/edit/edit-review-view.tsx";
+import { ProposalView } from "@/views/edit/proposal-view.tsx";
 import { QuestionView } from "@/views/edit/question-view.tsx";
 
-export const launchEditReview = async (
-  rows: EditRow[],
+export type ProposalShown = {
+  views: DiffViews;
+  request: string;
+  rationale: string;
+  impact: string;
+};
+
+export const launchProposal = async (
+  proposal: ProposalShown,
   streams: TuiStreams = {},
 ): Promise<EditDecision> => {
   let decision: EditDecision = { kind: "discard" };
   const tui = openTui(
-    <EditReviewView
-      rows={rows}
+    <ProposalView
+      {...proposal}
       onDecide={(chosen) => {
         decision = chosen;
         tui.close();

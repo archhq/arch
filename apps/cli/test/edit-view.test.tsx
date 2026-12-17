@@ -1,10 +1,11 @@
+import { buildGraph, diffViews } from "@arch/graph";
 import { specImpact } from "@arch/rules";
 import { Patch } from "@arch/schema";
 import { applyPatch } from "@arch/spec";
 import { afterEach, describe, expect, it } from "vitest";
 import { editReviewRows } from "@/features/edit/lib/edit-review-rows.ts";
 import type { EditDecision } from "@/features/edit/model/edit-decision.ts";
-import { EditReviewView } from "@/views/edit/edit-review-view.tsx";
+import { ProposalView } from "@/views/edit/proposal-view.tsx";
 import { QuestionView } from "@/views/edit/question-view.tsx";
 import { renderAt, trimFrame } from "./render-at.tsx";
 import { until } from "./until.ts";
@@ -39,10 +40,18 @@ afterEach(() => {
   for (const unmount of mounted.splice(0)) unmount();
 });
 
-const review = (columns: number, rowsOnScreen = 30) => {
+const views = diffViews(buildGraph({ spec: pokerViewSpec }), buildGraph({ spec: applied.spec }));
+
+const review = (columns: number, rowsOnScreen = 40) => {
   const decisions: EditDecision[] = [];
   const view = renderAt(
-    <EditReviewView rows={rows} onDecide={(decision) => decisions.push(decision)} />,
+    <ProposalView
+      views={views}
+      request="keep the domain pure"
+      rationale={patch.rationale}
+      impact={impact.summary}
+      onDecide={(decision) => decisions.push(decision)}
+    />,
     columns,
     rowsOnScreen,
   );
@@ -50,53 +59,85 @@ const review = (columns: number, rowsOnScreen = 30) => {
   return { view, decisions };
 };
 
-describe("EditReviewView", () => {
-  it("shows the rationale, the ops and the impact at 120 columns", async () => {
-    const { view } = review(120);
-    const frame = await until(view.lastFrame, "q/esc discard");
+describe("editReviewRows", () => {
+  it("lists the rationale, the ops and the impact for a terminal without a screen", () => {
+    const text = rows.map((row) => row.text);
+
+    expect(text).toContain("Changes to arch/spec.js (3 ops)");
+    expect(text).toContain("  1. move module storage to domain");
+    expect(text).toContain(
+      "Impact: +0 violations, 3 resolved, 0 files to change, 3 modules changed",
+    );
+  });
+});
+
+describe("ProposalView", () => {
+  it("shows the request, what changes, and the graph as it will be after", async () => {
+    const { view } = review(110);
+    const frame = await until(view.lastFrame, "esc discard");
 
     expect(`\n${trimFrame(frame)}`).toMatchInlineSnapshot(`
       "
-      arch edit · review the proposed change
+      arch edit › keep the domain pure
       Keep the domain pure: storage moves into the domain and poker declares it.
-      Changes to arch/spec.js (3 ops)
-        1. move module storage to domain
-        2. set deps of poker to storage
-        3. add module bots in application at src/app/bots
-      Impact: +0 violations, 3 resolved, 0 files to change, 3 modules changed
-      ✓ Resolved (3)
-        domain-pure: poker depends on storage, which domain-pure forbids  src/domain/poker/engine.ts:3
-        layers: poker (domain) depends on storage (infra), an outer layer  src/domain/poker/engine.ts:3
-        via-contracts: poker uses storage without a contract between them or a declared dependency  src/domain/poker/engine.t…
-      Modules
-        added: bots
-        moved: storage infra → domain
-        with other dependencies: poker
-      ! arch/spec.js was rewritten from scratch
-      a apply · m approve & migrate · d diff · c change · ↑↓/jk scroll · q/esc discard"
+      module bots added
+      module storage moved from infra to domain
+      module poker changed: deps
+      dependency bots → poker added
+      dependency poker → storage added
+      After · +0 violations, 3 resolved, 0 files to change, 3 modules changed
+      ──────────────────────────────────────────────────────────────────────────────────────────────────── transport
+
+                 ┌───────┐      ┌─────────┐
+                 │  ws   │      │ discord │
+                 └───────┘      └─────────┘
+                        ▲
+                        └─┐
+                          │
+                          │
+      ────────────────────│───────────────────────────────────────────────────────────────────────────── application
+                          │
+          ┌───────┐      ┌┴────────┐      ┌───────┐
+          │ lobby │      │ session │      │ bots  │
+          └─────┬┬┘      └────────┬┘      └┬──────┘
+                ││                │        │
+                ││                │        │
+                └┼────────────────┼─┐      │
+                 └┐               └┐│    ┌─┘
+      ────────────│────────────────││────│─────────────────────────────────────────────────────────────────── domain
+                  ▼                ▼▼    ▼
+                 ┌─────────┐      ┌───────┐
+                 │ storage │◀─────┤ poker │
+                 └─────────┘      └───────┘
+
+
+
+
+
+
+
+
+      a approve & apply · r refine · d after/before/together · ←↑↓→ pan · esc discard"
     `);
   });
 
-  it("truncates lines and scrolls at 80 columns", async () => {
-    const { view } = review(80, 8);
-    await until(view.lastFrame, "q/esc discard");
-    view.stdin.write("j");
-    const frame = await until(view.lastFrame, "3. add module bots");
+  it("switches between after, before and together, and pans", async () => {
+    const { view } = review(110);
+    await until(view.lastFrame, "After");
 
-    expect(`\n${trimFrame(frame)}`).toMatchInlineSnapshot(`
-      "
-      arch edit · review the proposed change
-      Changes to arch/spec.js (3 ops)
-        1. move module storage to domain
-        2. set deps of poker to storage
-        3. add module bots in application at src/app/bots
-      a apply · m approve & migrate · d diff · c change · ↑↓/jk scroll · q/esc discard"
-    `);
+    view.stdin.write("d");
+    await until(view.lastFrame, "Before and after");
+    view.stdin.write("d");
+    await until(view.lastFrame, "Before ·");
+    view.stdin.write("d");
+    const again = await until(view.lastFrame, "After ·");
+
+    expect(again).toContain("arch edit › keep the domain pure");
   });
 
-  it("applies with a, discards with q or esc, opens the diff with d and sends a change with c", async () => {
+  it("approves with a, discards with q or esc and sends a refinement with r", async () => {
     const { view, decisions } = review(100);
-    await until(view.lastFrame, "q/esc discard");
+    await until(view.lastFrame, "esc discard");
     const decided = (count: number) =>
       until(() => (decisions.length >= count ? "done" : ""), "done");
     view.stdin.write("a");
@@ -105,9 +146,7 @@ describe("EditReviewView", () => {
     await decided(2);
     view.stdin.write("\u001b");
     await decided(3);
-    view.stdin.write("d");
-    await decided(4);
-    view.stdin.write("c");
+    view.stdin.write("r");
     await until(view.lastFrame, "enter send");
     view.stdin.write("split bots");
     await until(view.lastFrame, "change: split bots");
@@ -116,13 +155,12 @@ describe("EditReviewView", () => {
     view.stdin.write("s");
     await until(view.lastFrame, "change: split bots▏");
     view.stdin.write("\r");
-    await decided(5);
+    await decided(4);
 
     expect(decisions).toEqual([
-      { kind: "apply" },
+      { kind: "approve" },
       { kind: "discard" },
       { kind: "discard" },
-      { kind: "diff" },
       { kind: "change", feedback: "split bots" },
     ]);
   });

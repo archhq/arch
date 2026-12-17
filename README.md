@@ -39,9 +39,12 @@ Run these inside a git repository; arch keeps its files in `arch/`.
 
 Just run `arch`. In a terminal it is one app: it sets up a provider on the first run, indexes the code and
 drafts `arch/spec.js` when there is none (you review the draft), keeps the index fresh, and then shows the
-graph with the violations. From the graph: `e` change the architecture with a prompt (review it, apply it or
-approve and migrate), `m` migrate the code to the spec in a branch of its own, `u` update the index, `w` open the
-graph in the browser, `p` providers, `f` flows, `r` rules, `enter` the evidence of a module, `?` every key.
+graph with the violations. From the graph: `e` says what you do not like in the setup; the agent proposes a
+change and you see the graph as it will be after, with what changed marked. Press `a` to approve: the agent plans
+the work, rewrites the code task by task in a branch of its own while you watch, and the branch is merged back, so
+you land on the graph again with the new spec. `r` asks for a different proposal, `esc` drops it. Also `m` migrate
+the code to the spec (fixes violations that are already there), `u` update the index, `w` open the graph in the
+browser, `p` providers, `f` flows, `r` rules, `enter` zoom into a layer, a module and its evidence, `?` every key.
 The commands below do the same one step at a time, and are what scripts and CI use.
 
 | Command                                                | What it does                                                                                                                | AI  |
@@ -61,8 +64,9 @@ The commands below do the same one step at a time, and are what scripts and CI u
 
 ## Migrating the code to a new architecture
 
-1. `arch edit "<what to change>"`, review the impact, then press `m` (approve & migrate), or `--yes --migrate`
-   outside a terminal. Your `arch/spec.js` is not touched; the new spec is staged for the branch.
+1. `arch edit "<what to change>"`, review the graph after the change, then press `a` (approve), or `--yes --migrate`
+   outside a terminal. Your `arch/spec.js` is not touched until the branch is merged (the app merges it for you
+   when the migration succeeds; outside the app you merge it).
 2. arch asks the plan role for tasks (each with files, rules to satisfy, dependencies) and checks the plan
    before it runs. `arch plan` does this step alone; `arch plan --print` shows the prompts.
 3. `arch migrate` makes a worktree in `.arch/worktrees/<id>` on its own branch and runs each task with the

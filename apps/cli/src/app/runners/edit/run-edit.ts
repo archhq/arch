@@ -1,8 +1,8 @@
 import { buildEditPrompt, checkFreshness, readFacts, readProjectSources } from "@arch/facts";
 import type { AskUserInput } from "@arch/mcp";
-import { diffViews } from "@arch/graph";
+import { buildGraph, diffViews } from "@arch/graph";
 import { checkRules } from "@arch/rules";
-import type { Patch, ProviderProfile } from "@arch/schema";
+import type { Migration, Patch, ProviderProfile, Spec } from "@arch/schema";
 import { findProjectRoot, projectPaths, writeSpecFile } from "@arch/spec";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
 import { colors } from "@/shared/lib/colors.ts";
@@ -17,7 +17,8 @@ import { confirmStart } from "@/app/runners/plan/confirm-start.ts";
 import { planMigration } from "@/app/runners/plan/run-plan.ts";
 import { withBusy } from "@/app/runners/home/with-busy.ts";
 import { roleProvider } from "@/app/runners/scan/role-provider.ts";
-import { specGraph } from "@/app/runners/view/load-diff.ts";
+import { mergeMigration } from "@/app/runners/migrate/merge-migration.ts";
+import type { ProposalShown } from "./launch-edit.tsx";
 import type { EditState } from "./edit-ports.ts";
 import { type EditRecord, openEditRecord } from "./edit-record.ts";
 import { type PatchOutcome, proposePatch } from "./propose-patch.ts";
@@ -33,16 +34,26 @@ const promptOf = (args: EditArgs): string => {
   });
 };
 
+const proposalViews = (state: EditState, after: Spec) => {
+  const result = state.facts
+    ? checkRules({ spec: after, facts: state.facts, unmapped: state.unmapped })
+    : undefined;
+  return diffViews(
+    buildGraph({ spec: state.spec, ...(state.result ? { result: state.result } : {}) }),
+    buildGraph({ spec: after, ...(result ? { result } : {}) }),
+  );
+};
+
 const decide = async (
   ctx: CliContext,
-  rows: EditRow[],
+  proposal: { rows: EditRow[]; shown: () => ProposalShown },
   args: EditArgs,
 ): Promise<EditDecision | undefined> => {
   if (ctx.interactive) {
-    const { launchEditReview } = await import("@/app/runners/edit/launch-edit.tsx");
-    return launchEditReview(rows);
+    const { launchProposal } = await import("@/app/runners/edit/launch-edit.tsx");
+    return launchProposal(proposal.shown());
   }
-  ctx.out(`${rows.map((row) => row.text).join("\n")}\n`);
+  ctx.out(`${proposal.rows.map((row) => row.text).join("\n")}\n`);
   if (!args.yes) return undefined;
   return args.migrate ? { kind: "migrate" } : { kind: "apply" };
 };
@@ -141,18 +152,19 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
         accepted.impact,
       );
       const rows = editReviewRows(accepted.patch, accepted.impact);
-      let decision = await decide(ctx, rows, args);
-      while (decision?.kind === "diff") {
-        const { launchDiff } = await import("@/app/runners/view/launch-diff.tsx");
-        await launchDiff(
-          diffViews(specGraph(state.spec), specGraph(accepted.after)),
-          "arch edit · the proposed change",
-          {
-            canQuitBack: true,
-          },
-        );
-        decision = await decide(ctx, rows, args);
-      }
+      const decision = await decide(
+        ctx,
+        {
+          rows,
+          shown: () => ({
+            views: proposalViews(state, accepted.after),
+            request,
+            rationale: accepted.patch.rationale,
+            impact: accepted.impact.summary,
+          }),
+        },
+        args,
+      );
       if (decision === undefined) {
         ctx.err(
           'Nothing written. Run arch edit --yes "…" to apply it, or arch edit in a terminal to review it.\n',
@@ -164,7 +176,7 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
         ctx.err("Discarded; arch/spec.js is unchanged.\n");
         return EXIT.cancelled;
       }
-      if (decision.kind === "migrate") {
+      if (decision.kind === "migrate" || decision.kind === "approve") {
         if (ctx.interactive && !(await confirmStart(ctx, paths.root))) continue;
         await record.decide(proposalId, "approved");
         const planned = await planMigration(ctx, paths, config, {
@@ -173,18 +185,20 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
           patch: accepted.patch,
           proposalId,
         });
-        if (planned.exitCode !== EXIT.ok || !planned.migration) return planned.exitCode;
-        return runMigrateCommand(ctx, {});
+        if (planned.exitCode !== EXIT.ok) return planned.exitCode;
+        if (!planned.migration) {
+          if (decision.kind === "approve")
+            return writeApproved(ctx, paths.specPath, state.spec, accepted);
+          return planned.exitCode;
+        }
+        const code = await runMigrateCommand(ctx, {});
+        if (decision.kind === "approve" && code === EXIT.ok)
+          mergeApproved(ctx, paths.root, planned.migration);
+        return code;
       }
       if (decision.kind === "apply") {
-        const written = await writeSpecFile(paths.specPath, state.spec, accepted.after);
         await record.decide(proposalId, "approved");
-        if (written.mode === "regenerated")
-          ctx.err(`${colors(ctx.color).yellow("!")} ${written.warning}\n`);
-        ctx.out(
-          `${colors(ctx.color).green("✓")} Updated arch/spec.js: ${accepted.impact.summary}. Review the diff, then run arch check.\n`,
-        );
-        return EXIT.ok;
+        return writeApproved(ctx, paths.specPath, state.spec, accepted);
       }
       await record.decide(proposalId, "superseded");
       const prompt = buildEditPrompt({
@@ -203,6 +217,30 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
   } finally {
     record.close();
   }
+};
+
+const writeApproved = async (
+  ctx: CliContext,
+  specPath: string,
+  before: Spec,
+  accepted: { after: Spec; impact: { summary: string } },
+): Promise<number> => {
+  const written = await writeSpecFile(specPath, before, accepted.after);
+  if (written.mode === "regenerated")
+    ctx.err(`${colors(ctx.color).yellow("!")} ${written.warning}\n`);
+  ctx.out(
+    `${colors(ctx.color).green("✓")} Updated arch/spec.js: ${accepted.impact.summary}. Review the diff, then run arch check.\n`,
+  );
+  return EXIT.ok;
+};
+
+const mergeApproved = (ctx: CliContext, root: string, migration: Migration): void => {
+  const merged = mergeMigration(root, migration);
+  ctx.out(
+    merged.ok
+      ? `${colors(ctx.color).green("✓")} Merged ${migration.branch} into ${merged.into}\n`
+      : `Could not merge ${migration.branch}: ${merged.message}. It is kept; merge it by hand.\n`,
+  );
 };
 
 const patchText = (patch: Patch): string => JSON.stringify(patch, null, 2);
