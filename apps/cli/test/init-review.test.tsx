@@ -1,13 +1,13 @@
+import { buildGraph, layoutGraph, paintLayout } from "@arch/graph";
 import { Spec } from "@arch/schema";
 import { checkRules } from "@arch/rules";
 import { discordPokerSpec } from "@arch/testkit";
-import { render } from "ink-testing-library";
-import { describe, expect, it } from "vitest";
-import { REVIEW_FOOTER, reviewAction } from "@/features/init/lib/review-keymap.ts";
-import { reviewRows } from "@/features/init/lib/review-rows.ts";
+import { describe, expect, it, vi } from "vitest";
 import type { ReviewDecision } from "@/features/init/model/review-decision.ts";
-import { InitReviewView } from "@/views/init/init-review-view.tsx";
+import { InitGraphView } from "@/views/init/init-graph-view.tsx";
+import { renderAt } from "./render-at.tsx";
 import { until } from "./until.ts";
+import { reviewRows } from "@/features/init/lib/review-rows.ts";
 
 const spec = Spec.parse(discordPokerSpec);
 const edge = (from: string, to: string) => ({
@@ -66,77 +66,60 @@ describe("reviewRows", () => {
   });
 });
 
-describe("reviewAction", () => {
-  it("maps review keys case-insensitively, with arrows like j and k", () => {
-    expect(reviewAction("review", "A", {})).toEqual({ type: "write" });
-    expect(reviewAction("review", "r", {})).toEqual({ type: "refine" });
-    expect(reviewAction("review", "", { escape: true })).toEqual({ type: "discard" });
-    expect(reviewAction("review", "", { downArrow: true })).toEqual({ type: "scroll", by: 1 });
-    expect(reviewAction("review", "", { upArrow: true })).toEqual({ type: "scroll", by: -1 });
-    expect(reviewAction("review", "x", {})).toEqual({ type: "none" });
-  });
-
-  it("edits the feedback text in feedback mode", () => {
-    expect(reviewAction("feedback", "a", {})).toEqual({ type: "type", text: "a" });
-    expect(reviewAction("feedback", "", { backspace: true })).toEqual({ type: "erase" });
-    expect(reviewAction("feedback", "", { return: true })).toEqual({ type: "send" });
-    expect(reviewAction("feedback", "", { escape: true })).toEqual({ type: "back" });
-    expect(reviewAction("feedback", "c", { ctrl: true })).toEqual({ type: "none" });
-  });
-});
-
-describe("InitReviewView", () => {
+describe("InitGraphView", () => {
   const mount = () => {
     const decisions: ReviewDecision[] = [];
-    const view = render(
-      <InitReviewView rows={rows} onDecide={(decision) => decisions.push(decision)} />,
+    const graph = buildGraph({ spec, result: checkRules({ spec, facts, unmapped: "warn" }) });
+    const layout = layoutGraph(graph);
+    const view = renderAt(
+      <InitGraphView
+        graph={graph}
+        layout={layout}
+        cells={paintLayout(layout, graph)}
+        onDecide={(decision) => decisions.push(decision)}
+      />,
+      110,
+      30,
     );
     return { view, decisions };
   };
 
-  it("shows the draft with its keys and writes on a", async () => {
-    const { view, decisions } = mount();
-    await until(view.lastFrame, REVIEW_FOOTER);
+  it("draws the drafted architecture as a graph with the keys to write, refine or discard", async () => {
+    const { view } = mount();
 
-    view.stdin.write("a");
-    await until(() => (decisions.length > 0 ? "decided" : ""), "decided");
+    const frame = await until(view.lastFrame, "q discard");
 
-    expect(view.lastFrame()).toContain("discord-poker: 4 layers");
-    expect(decisions).toEqual([{ kind: "write" }]);
+    expect(frame).toContain("arch init · the drafted architecture · discord-poker");
+    expect(frame).toContain("│ poker │");
+    expect(frame).toContain("a write arch/spec.js · r refine · ? all keys · q discard");
     view.unmount();
   });
 
-  it("asks for feedback on r and sends it on enter", async () => {
+  it("refines with the typed prompt on r", async () => {
     const { view, decisions } = mount();
-    await until(view.lastFrame, REVIEW_FOOTER);
+    await until(view.lastFrame, "q discard");
 
     view.stdin.write("r");
-    await until(view.lastFrame, "change: ");
-    view.stdin.write("mergex");
-    await until(view.lastFrame, "change: mergex");
-    view.stdin.write("\u007f");
-    await until(view.lastFrame, "change: merge▏");
+    await until(view.lastFrame, "what to change: ");
+    view.stdin.write("merge x");
+    await until(view.lastFrame, "merge x▏");
     view.stdin.write("\r");
-    await until(() => (decisions.length > 0 ? "decided" : ""), "decided");
 
-    expect(decisions).toEqual([{ kind: "refine", feedback: "merge" }]);
+    await vi.waitFor(() => expect(decisions).toEqual([{ kind: "refine", feedback: "merge x" }]));
     view.unmount();
   });
 
-  it("goes back from feedback with esc and discards with q", async () => {
-    const { view, decisions } = mount();
-    await until(view.lastFrame, REVIEW_FOOTER);
+  it("writes on a and discards on q", async () => {
+    const written = mount();
+    await until(written.view.lastFrame, "q discard");
+    written.view.stdin.write("a");
+    await vi.waitFor(() => expect(written.decisions).toEqual([{ kind: "write" }]));
+    written.view.unmount();
 
-    view.stdin.write("r");
-    await until(view.lastFrame, "change: ");
-    view.stdin.write("\r");
-    view.stdin.write("\u001b");
-    await until(view.lastFrame, REVIEW_FOOTER);
-    view.stdin.write("j");
-    view.stdin.write("q");
-    await until(() => (decisions.length > 0 ? "decided" : ""), "decided");
-
-    expect(decisions).toEqual([{ kind: "discard" }]);
-    view.unmount();
+    const discarded = mount();
+    await until(discarded.view.lastFrame, "q discard");
+    discarded.view.stdin.write("q");
+    await vi.waitFor(() => expect(discarded.decisions).toEqual([{ kind: "discard" }]));
+    discarded.view.unmount();
   });
 });

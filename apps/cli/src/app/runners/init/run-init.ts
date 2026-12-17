@@ -6,7 +6,7 @@ import {
   summarizeTree,
   writeFacts,
 } from "@arch/facts";
-import { checkRules } from "@arch/rules";
+import { type RulesResult, checkRules } from "@arch/rules";
 import type { ArchConfig, Facts, Spec } from "@arch/schema";
 import {
   type ProjectPaths,
@@ -18,7 +18,7 @@ import {
 import type { CliContext } from "@/shared/lib/cli-context.ts";
 import { colors } from "@/shared/lib/colors.ts";
 import { CliError, EXIT } from "@/shared/lib/errors.ts";
-import { type ReviewRow, reviewRows } from "@/features/init/lib/review-rows.ts";
+import { reviewRows } from "@/features/init/lib/review-rows.ts";
 import type { ReviewDecision } from "@/features/init/model/review-decision.ts";
 import { formatScanSummary } from "@/features/scan/lib/format-scan-summary.ts";
 import { loadProjectConfig } from "@/app/runners/project/load-project.ts";
@@ -45,14 +45,19 @@ const scanForInit = async (
 
 const decide = async (
   ctx: CliContext,
-  rows: ReviewRow[],
+  spec: Spec,
+  result: RulesResult,
   args: InitArgs,
 ): Promise<ReviewDecision | undefined> => {
   if (ctx.interactive) {
     const { launchInitReview } = await import("@/app/runners/init/launch-init-review.tsx");
-    return launchInitReview(rows);
+    return launchInitReview(spec, result);
   }
-  ctx.out(`${rows.map((row) => row.text).join("\n")}\n`);
+  ctx.out(
+    `${reviewRows(spec, result)
+      .map((row) => row.text)
+      .join("\n")}\n`,
+  );
   return args.yes ? { kind: "write" } : undefined;
 };
 
@@ -97,7 +102,7 @@ export const runInitCommand = async (ctx: CliContext, args: InitArgs): Promise<n
   );
   for (;;) {
     const result = checkRules({ spec, facts, unmapped: config.unmapped });
-    const decision = await decide(ctx, reviewRows(spec, result), args);
+    const decision = await decide(ctx, spec, result, args);
     if (decision === undefined) {
       ctx.err(
         "Nothing written. Run arch init --yes to write this draft, or arch init in a terminal to review it.\n",
