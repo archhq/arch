@@ -38,6 +38,8 @@ describe("GraphView", () => {
     expect(`\n${trimFrame(frame)}`).toMatchInlineSnapshot(`
       "
       arch view · discord-poker · 6 modules · 3 errors · 1 warning
+                 ▲  ╎ ╎
+                 └╌╌┼╌┼╌╌╌┐
                  ┌╌╌┘ ╎   ╎
                  ╎    ╎   ╎
       ───────────╎────╎───╎─────────────────────────────────────────────────────────────────────────────────────── application
@@ -64,9 +66,7 @@ describe("GraphView", () => {
         ← session  via GameEngine  src/app/session/session.ts:1
       contracts
         provides GameEngine
-      violations
-        ✗ domain-pure: poker depends on storage, which domain-pure forbids
-      ←↑↓→ move · enter evidence · [ ] layer · ? help · q quit"
+      ←↑↓→ move · enter zoom · [ ] layer · ? help · q quit"
     `);
   });
 
@@ -78,6 +78,9 @@ describe("GraphView", () => {
     expect(`\n${trimFrame(frame)}`).toMatchInlineSnapshot(`
       "
       arch view · discord-poker · 6 modules · 3 errors · 1 warning
+          ┌───────┐ ╎ ╎  ┌─────────┐
+          │  ws   │ ╎ ╎  │ discord │
+          └───────┘ ╎ ╎  └─────────┘
                  ▲  ╎ ╎
                  └╌╌┼╌┼╌╌╌┐
                  ┌╌╌┘ ╎   ╎
@@ -107,10 +110,7 @@ describe("GraphView", () => {
       contracts
         provides GameEngine
       violations
-        ✗ domain-pure: poker depends on storage, which domain-pure forbids
-          why: domain must not depend on transport, infra
-          src/domain/poker/engine.ts:3  import x from "../src/infra/storage/table-rep…
-      ←↑↓→ move · enter evidence · [ ] layer · ? help · q quit"
+      ←↑↓→ move · enter zoom · [ ] layer · ? help · q quit"
     `);
   });
 
@@ -144,6 +144,8 @@ describe("GraphView", () => {
     const { view, opened, hasQuit } = mount(120);
     await until(view.lastFrame, "q quit");
 
+    view.stdin.write("\r");
+    view.stdin.write("\r");
     view.stdin.write("\r");
     await until(view.lastFrame, "enter open in $EDITOR");
     view.stdin.write("j");
@@ -181,32 +183,52 @@ describe("GraphView", () => {
   });
 });
 
-describe("GraphView layer focus", () => {
-  it("opens a layer on ], shows its modules in detail and folds the others", async () => {
-    const { view } = mount(110);
+describe("GraphView zoom", () => {
+  it("draws the graph of a layer with its modules in detail and the neighbours around", async () => {
+    const { view } = mount(110, 50);
     await until(view.lastFrame, "q quit");
 
     view.stdin.write("[");
-    const frame = await until(view.lastFrame, "esc overview");
+    const frame = await until(view.lastFrame, "› application");
 
     expect(`\n${trimFrame(frame)}`).toMatchInlineSnapshot(`
       "
-      arch view · discord-poker · 6 modules · 3 errors · 1 warning
-      ▸ infra  1 module · ✗ 3 violations
-      ▸ transport  2 modules
-      ▾ application ──────────────────────────────────────────────────────────────────────────────────── 2 modules
-        › lobby  src/app/lobby · 1 file
-          uses      poker, storage
-          used by   none
-          contracts consumes GameEngine · consumes TableRepo
-          session  src/app/session · 1 file
-          uses      poker, ws
-          used by   none
-          contracts consumes GameEngine · consumes Realtime
-      ▸ domain  1 module · ✗ 3 violations
+      arch view · discord-poker › application · 5 modules · 3 errors · 1 warning
+      ──────────────────────────────────────────────────────────────────────────────────────────────────────── infra
 
-
-
+                                         ┌─────────┐
+                                         │ storage │
+                                         └─────────┘
+                                          ▲
+                                        ┌╌┘
+                                        ╎
+                                        ╎
+      ──────────────────────────────────╎───────────────────────────────────────────────────────────────── transport
+                                        ╎
+                                        ╎ ┌───────┐
+                                        ╎ │  ws   │
+                                        ╎ └───────┘
+                                        ╎        ▲
+                                        ╎        └╌┐
+                                        ╎          ╎
+                                        ╎          ╎
+      ──────────────────────────────────╎──────────╎──────────────────────────────────────────────────── application
+                                        ╎          ╎
+          ┌─────────────────────────────┴──┐      ┌┴──────────────────────────────┐
+          │             lobby              │      │            session            │
+          │ src/app/lobby                  │      │ src/app/session               │
+          │ 1 file · uses 2 · used by 0    │      │ 1 file · uses 2 · used by 0   │
+          │ consumes GameEngine, TableRepo │      │ consumes GameEngine, Realtime │
+          └───────────────────────────────┬┘      └┬──────────────────────────────┘
+                                          │        │
+                                          │        │
+                                          │        │
+                                          └┐     ┌─┘
+      ─────────────────────────────────────│─────│─────────────────────────────────────────────────────────── domain
+                                           ▼     ▼
+                                          ┌───────┐
+                                          │ poker │
+                                          └───────┘
 
 
 
@@ -220,38 +242,93 @@ describe("GraphView layer focus", () => {
         → infra  1 edge  lobby → storage
         → transport  1 edge  session → ws
         → domain  2 edges  lobby → poker, session → poker
-      ↑↓ module · [ ] layer · enter evidence · esc overview · ? help · q quit"
+      ←↑↓→ move · enter zoom · esc back · [ ] layer · ? help · q quit"
     `);
-    view.stdin.write("l");
-    await until(view.lastFrame, "› session");
   });
 
-  it("steps between layers with [ and ], and esc goes back to the overview", async () => {
-    const { view, hasQuit } = mount(110);
+  it("zooms to a module on enter, shows its evidence on the next enter and steps back with esc", async () => {
+    const { view } = mount(110, 50);
     await until(view.lastFrame, "q quit");
 
-    view.stdin.write("[");
-    await until(view.lastFrame, "▾ application");
-    view.stdin.write("]");
-    await until(view.lastFrame, "▾ domain");
-    view.stdin.write("[");
-    await until(view.lastFrame, "▾ application");
+    view.stdin.write("\r");
+    await until(view.lastFrame, "› domain");
+    view.stdin.write("\r");
+    const module = await until(view.lastFrame, "› poker");
+    view.stdin.write("\r");
+    await until(view.lastFrame, "enter open in $EDITOR");
     view.stdin.write("\u001b");
-    const overview = await until(view.lastFrame, "┌");
+    await until(view.lastFrame, "esc back");
+    view.stdin.write("\u001b");
+    view.stdin.write("\u001b");
+    await until(view.lastFrame, "enter zoom");
 
-    expect(overview).toContain("┌");
-    expect(hasQuit()).toBe(false);
+    expect(`\n${trimFrame(module)}`).toMatchInlineSnapshot(`
+      "
+      arch view · discord-poker › domain › poker · 4 modules · 3 errors · 1 warning
+      ──────────────────────────────────────────────────────────────────────────────────────────────────────── infra
+
+                        ┌─────────┐
+                        │ storage │
+                        └─────────┘
+                             ▲
+                             ╎
+                             ╎
+                             ╎
+      ───────────────────────╎────────────────────────────────────────────────────────────────────────── application
+                             ╎
+                 ┌───────┐   ╎  ┌─────────┐
+                 │ lobby │   ╎  │ session │
+                 └───┬───┘   ╎  └────┬────┘
+                     │       ╎       │
+                     │       ╎       │
+                     │       ╎       │
+                     │       ╎       │
+      ───────────────│───────╎───────│─────────────────────────────────────────────────────────────────────── domain
+                     ▼       ╎       ▼
+          ┌──────────────────┴───────────────────┐
+          │                poker                 │
+          │ src/domain/poker                     │
+          │ 1 file · uses 1 · used by 2          │
+          │ provides GameEngine                  │
+          │ ✗ domain-pure, layers, via-contracts │
+          └──────────────────────────────────────┘
+
+
+
+
+
+
+      ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+      poker · domain · src/domain/poker · 1 file
+      uses
+        → storage  breaks domain-pure, layers, via-contracts  src/domain/poker/engine.ts:3
+      used by
+        ← lobby  via GameEngine  src/app/lobby/lobby.ts:1
+        ← session  via GameEngine  src/app/session/session.ts:1
+      contracts
+        provides GameEngine
+      violations
+        ✗ domain-pure: poker depends on storage, which domain-pure forbids
+          why: domain must not depend on transport, infra
+          src/domain/poker/engine.ts:3  import x from "../src/infra/storage/table-repo.ts";
+        ✗ layers: poker (domain) depends on storage (infra), an outer layer
+          why: dependencies point inward: a module may use modules of its own layer or of an inner one (layers.orde…
+      ←↑↓→ move · enter evidence · esc back · [ ] layer · ? help · q quit"
+    `);
   });
 
-  it("summarises the layer below: what it depends on, who uses it and what breaks", async () => {
-    const { view } = mount(110);
+  it("does not quit on esc in a zoom, and walks to a neighbour that becomes the new centre", async () => {
+    const { view, hasQuit } = mount(110, 50);
     await until(view.lastFrame, "q quit");
 
-    view.stdin.write("[");
-    const frame = await until(view.lastFrame, "application · 2 modules");
+    view.stdin.write("\r");
+    view.stdin.write("\r");
+    await until(view.lastFrame, "› poker");
+    view.stdin.write("k");
+    await until(view.lastFrame, "› application ›");
+    view.stdin.write("\u001b");
 
-    expect(frame).toMatch(/application · 2 modules/);
-    expect(frame).toContain("→ domain");
+    expect(hasQuit()).toBe(false);
   });
 });
 
@@ -287,7 +364,7 @@ describe("GraphView with commands", () => {
     const frame = await until(view.lastFrame, "? all keys");
 
     expect(frame).toContain(
-      "e edit · u scan · f flows · r rules · [ ] layers · ? all keys · q quit",
+      "e edit · u scan · f flows · r rules · enter zoom · ? all keys · q quit",
     );
     expect(frame).toContain("arch · discord-poker");
 

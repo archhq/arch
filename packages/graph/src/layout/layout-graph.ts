@@ -43,6 +43,9 @@ export const layoutGraph = (graph: ArchGraph): GraphLayout => {
   const placement = placeBoxes(
     bands.map((band, index) => ({ layer: band.layer, nodes: ordered[index]! })),
     channelHeights(bandOf, bands.length, graph.edges),
+    new Map(
+      graph.nodes.flatMap((node) => (node.detail ? [[node.name, node.detail] as const] : [])),
+    ),
   );
   const routes = routeEdges(
     { ...placement, rules: placement.labels.map((label) => label.y) },

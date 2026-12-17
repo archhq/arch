@@ -112,7 +112,7 @@ describe("graphAction", () => {
     expect(graphAction("map", "r", {}, { hasFlows: false, hasRules: false })).toEqual({
       type: "none",
     });
-    expect(graphAction("map", "", { escape: true }, screens)).toEqual({ type: "quit" });
+    expect(graphAction("map", "", { escape: true }, screens)).toEqual({ type: "ascend" });
     expect(graphAction("evidence", "", { upArrow: true }, screens)).toEqual({
       type: "cursor",
       by: -1,
@@ -178,49 +178,56 @@ describe("viewNotice and windowAround", () => {
   });
 });
 
-describe("layer focus", () => {
-  const layered = (selected: string) => ({ ...initialGraphState(selected), isLayered: true });
+describe("zoom", () => {
+  const at = (selected: string, scope: GraphState["scope"]): GraphState => ({
+    ...initialGraphState(selected),
+    scope,
+  });
+
+  it("goes from the map to the layer, to the module, to its evidence, and esc steps back out", () => {
+    let state = initialGraphState("lobby");
+    state = reduceGraph(state, { type: "descend" }, context);
+    expect(state.scope).toBe("layer");
+
+    state = reduceGraph(state, { type: "descend" }, context);
+    expect(state.scope).toBe("module");
+
+    state = reduceGraph(state, { type: "descend" }, context);
+    expect(state.mode).toBe("evidence");
+    expect(reduceGraph(state, { type: "back" }, context)).toMatchObject({
+      mode: "map",
+      scope: "module",
+    });
+
+    state = reduceGraph({ ...state, mode: "map" }, { type: "ascend" }, context);
+    expect(state.scope).toBe("layer");
+    state = reduceGraph(state, { type: "ascend" }, context);
+    expect(state.scope).toBe("map");
+    expect(reduceGraph(state, { type: "ascend" }, context).scope).toBe("map");
+  });
 
   it("focuses the neighbouring layer on [ and ], starting at its first module", () => {
     const down = reduceGraph(initialGraphState("lobby"), { type: "layer", by: 1 }, context);
-    const up = reduceGraph(initialGraphState("lobby"), { type: "layer", by: -1 }, context);
+    const up = reduceGraph(at("lobby", "module"), { type: "layer", by: -1 }, context);
 
-    expect(down).toMatchObject({ selected: "poker", mode: "layer", isLayered: true });
-    expect(up).toMatchObject({ selected: "ws", mode: "layer" });
+    expect(down).toMatchObject({ selected: "poker", scope: "layer" });
+    expect(up).toMatchObject({ selected: "ws", scope: "layer" });
   });
 
   it("stops at the first and the last layer", () => {
-    const first = reduceGraph(layered("storage"), { type: "layer", by: -1 }, context);
-    const last = reduceGraph(layered("poker"), { type: "layer", by: 1 }, context);
+    const first = reduceGraph(at("storage", "layer"), { type: "layer", by: -1 }, context);
+    const last = reduceGraph(at("poker", "layer"), { type: "layer", by: 1 }, context);
 
     expect([first.selected, last.selected]).toEqual(["storage", "poker"]);
   });
 
-  it("walks the modules of all layers in order on arrows, and returns to the layer after evidence", () => {
-    let state: GraphState = { ...layered("ws"), mode: "layer" };
-    state = reduceGraph(state, { type: "move", heading: "down" }, context);
-    state = reduceGraph(state, { type: "move", heading: "right" }, context);
+  it("only jumps in a narrow screen, where the list shows every layer, and enter shows evidence", () => {
+    const narrow = { ...context, isNarrow: true };
 
-    expect(state.selected).toBe("lobby");
-
-    state = reduceGraph(state, { type: "move", heading: "up" }, context);
-    expect(state.selected).toBe("discord");
-
-    const evidence = reduceGraph(state, { type: "evidence" }, context);
-    expect(reduceGraph(evidence, { type: "back" }, context).mode).toBe("layer");
-    expect(reduceGraph(state, { type: "overview" }, context)).toMatchObject({
-      mode: "map",
-      isLayered: false,
-    });
-  });
-
-  it("only jumps in a narrow screen, where the list shows every layer", () => {
-    const next = reduceGraph(
-      initialGraphState("storage"),
-      { type: "layer", by: 1 },
-      { ...context, isNarrow: true },
-    );
+    const next = reduceGraph(initialGraphState("storage"), { type: "layer", by: 1 }, narrow);
+    const entered = reduceGraph(initialGraphState("storage"), { type: "descend" }, narrow);
 
     expect(next).toMatchObject({ selected: "ws", mode: "map" });
+    expect(entered.mode).toBe("evidence");
   });
 });

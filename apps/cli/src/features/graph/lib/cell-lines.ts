@@ -8,6 +8,7 @@ const STYLE_COLORS: Record<CellStyle, string | undefined> = {
   empty: undefined,
   label: theme.muted,
   rule: theme.muted,
+  detail: theme.muted,
   box: undefined,
   kept: theme.muted,
   added: theme.ok,
@@ -32,7 +33,7 @@ const stretch = (row: readonly Cell[], to: number): readonly Cell[] => {
 
 const runOf = (cell: Cell, selected: string | undefined): TextRun => {
   if (selected !== undefined && cell.box === selected) {
-    return { text: cell.char, color: theme.selected, bold: true };
+    return { text: cell.char, color: theme.selected, bold: cell.style !== "detail" };
   }
   if (selected !== undefined && cell.edges?.includes(selected) && cell.style !== "violation") {
     return { text: cell.char, color: theme.selected };

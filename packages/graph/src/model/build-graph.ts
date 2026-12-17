@@ -18,6 +18,8 @@ export type GraphNode = {
   deps: string[];
   provides: string[];
   consumes: string[];
+  detail?: string[];
+  isContext?: boolean;
 };
 
 export type GraphEdge = {

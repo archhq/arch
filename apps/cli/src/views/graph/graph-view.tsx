@@ -1,10 +1,16 @@
-import type { ArchGraph, Cell, GraphLayout } from "@arch/graph";
+import {
+  type ArchGraph,
+  type Cell,
+  type GraphLayout,
+  focusGraph,
+  layoutGraph,
+  paintLayout,
+} from "@arch/graph";
 import { Box, Text } from "ink";
 import { useMemo, useState } from "react";
 import { useGraphKeys } from "@/features/graph/hooks/use-graph-keys.ts";
 import { cellLines } from "@/features/graph/lib/cell-lines.ts";
 import { layerGroups } from "@/features/graph/lib/layer-groups.ts";
-import { layerLines } from "@/features/graph/lib/layer-lines.ts";
 import { layerPanelRows } from "@/features/graph/lib/layer-panel-rows.ts";
 import { defaultSelection } from "@/features/graph/lib/default-selection.ts";
 import { type GraphKeys, graphFooter, graphHelp } from "@/features/graph/lib/graph-keymap.ts";
@@ -13,12 +19,14 @@ import { modulePanelRows } from "@/features/graph/lib/module-panel-rows.ts";
 import { followViewport } from "@/features/graph/lib/viewport.ts";
 import {
   type GraphAction,
+  type GraphScope,
   type GraphState,
   initialGraphState,
 } from "@/features/graph/model/graph-state.ts";
 import { type GraphContext, reduceGraph } from "@/features/graph/model/reduce-graph.ts";
 import { useScreen } from "@/shared/hooks/use-screen.ts";
 import { plural } from "@/shared/lib/format.ts";
+import type { GraphNode } from "@arch/graph";
 import type { EditorTarget } from "@/shared/lib/open-editor.ts";
 import { panelLines, panelTargets } from "@/shared/lib/panel-row.ts";
 import { plainLine } from "@/shared/lib/text-runs.ts";
@@ -47,16 +55,28 @@ type Props = {
 export const NARROW_WIDTH = 80;
 const CHROME_ROWS = 3;
 const MIN_PANEL_ROWS = 5;
-const PANEL_SHARE = 0.4;
+const PANEL_SHARE = 0.3;
 const NO_SCREENS: GraphKeys = { hasFlows: false, hasRules: false };
 
-const summaryOf = (title: string, graph: ArchGraph): string => {
+const summaryOf = (
+  title: string,
+  graph: ArchGraph,
+  scope: GraphScope,
+  selected: string,
+  layer: string,
+): string => {
+  const crumbs =
+    scope === "map" ? "" : scope === "layer" ? ` › ${layer}` : ` › ${layer} › ${selected}`;
   const errors = graph.violations.filter((violation) => violation.severity === "error").length;
   const warnings = graph.violations.length - errors;
   const checked = graph.hasFacts
     ? ` · ${plural(errors, "error")} · ${plural(warnings, "warning")}`
     : "";
-  return `${title} · ${graph.name} · ${graph.nodes.length} modules${checked}`;
+  return `${title} · ${graph.name}${crumbs} · ${graph.nodes.length} modules${checked}`;
+};
+
+const CONTEXT_STYLE = {
+  box: (node: GraphNode) => (node.isContext ? ("kept" as const) : ("box" as const)),
 };
 
 export const GraphView = ({
@@ -80,11 +100,25 @@ export const GraphView = ({
   const rows = useMemo(() => modulePanelRows(graph, state.selected), [graph, state.selected]);
   const groups = useMemo(() => layerGroups(graph), [graph]);
   const selectedLayer = graph.nodes.find((node) => node.name === state.selected)?.layer ?? "";
-  const isLayerView = !isNarrow && state.isLayered === true && state.mode !== "help";
-  const panelRows =
-    isLayerView && state.mode !== "evidence" ? layerPanelRows(graph, selectedLayer) : rows;
+  const scope: GraphScope = isNarrow ? "map" : (state.scope ?? "map");
+  const scoped = useMemo(() => {
+    if (scope === "map") return undefined;
+    const focused = focusGraph(
+      graph,
+      scope === "layer" ? { layer: selectedLayer } : { module: state.selected },
+    );
+    const focusedLayout = layoutGraph(focused);
+    return {
+      graph: focused,
+      layout: focusedLayout,
+      cells: paintLayout(focusedLayout, focused, CONTEXT_STYLE),
+    };
+  }, [graph, scope, selectedLayer, scope === "module" ? state.selected : ""]);
+  const active = scoped ?? { graph, layout, cells };
   const targets = panelTargets(rows);
   const order = useMemo(() => listOrder(graph), [graph]);
+  const panelRows =
+    scope === "layer" && state.mode !== "evidence" ? layerPanelRows(graph, selectedLayer) : rows;
   const panelHeight = Math.min(
     panelRows.length,
     Math.max(MIN_PANEL_ROWS, Math.floor((height - CHROME_ROWS) * PANEL_SHARE)),
@@ -97,10 +131,10 @@ export const GraphView = ({
     1,
     height - CHROME_ROWS - panelHeight - (notice ? 1 : 0) - (prompt ? 1 : 0),
   );
-  const total = { width: layout.width, height: layout.height };
+  const total = { width: active.layout.width, height: active.layout.height };
   const view = { width, height: mapHeight };
   const context: GraphContext = {
-    boxes: layout.boxes,
+    boxes: active.layout.boxes,
     order,
     groups: groups.map((group) => group.nodes),
     isNarrow,
@@ -113,15 +147,16 @@ export const GraphView = ({
   const effects: Partial<Record<GraphAction["type"], () => void>> = {
     open: () => focused?.target && onOpen(focused.target, state),
     quit: onQuit,
+    ascend: () => {
+      if (scope !== "map") setState((current) => reduceGraph(current, { type: "ascend" }, context));
+      else if (!keys.commands) onQuit();
+    },
     flows: () => onScreen?.("flows", state),
     rules: () => onScreen?.("rules", state),
     send: () => {
       const text = state.query.trim();
       if (state.command && text !== "")
-        onCommand?.(
-          { key: state.command, text },
-          { ...state, mode: state.isLayered ? "layer" : "map", query: "" },
-        );
+        onCommand?.({ key: state.command, text }, { ...state, mode: "map", query: "" });
     },
   };
   const act = (action: GraphAction) => {
@@ -134,40 +169,30 @@ export const GraphView = ({
 
   const offset = followViewport(
     state.offset,
-    layout.boxes.find((box) => box.name === state.selected),
+    active.layout.boxes.find((box) => box.name === state.selected),
     view,
     total,
-  );
-  const layered = useMemo(
-    () => layerLines(graph, groups, state.selected, width),
-    [graph, groups, state.selected, width],
   );
   const listLines = useMemo(() => moduleListLines(graph, state.selected), [graph, state.selected]);
   const mapLines =
     state.mode === "help"
       ? graphHelp(keys).map((line, index) => plainLine(`help-${index}`, line))
-      : isLayerView
+      : isNarrow
         ? windowAround(
-            layered,
-            layered.findIndex((line) => line.key === `module-${state.selected}`),
+            listLines,
+            listLines.findIndex((line) => line.key === `module-${state.selected}`),
             mapHeight,
           )
-        : isNarrow
-          ? windowAround(
-              listLines,
-              listLines.findIndex((line) => line.key === `module-${state.selected}`),
-              mapHeight,
-            )
-          : cellLines(cells, { ...offset, ...view }, state.selected);
+        : cellLines(active.cells, { ...offset, ...view }, state.selected);
   const footer =
     state.mode === "search"
-      ? `/${state.query}▏ · ${graphFooter("search", keys)}`
-      : graphFooter(state.mode, keys);
+      ? `/${state.query}▏ · ${graphFooter("search", keys, scope)}`
+      : graphFooter(state.mode, keys, scope);
 
   return (
     <Box flexDirection="column" width={width} height={height}>
       <Text bold wrap="truncate">
-        {summaryOf(title, graph)}
+        {summaryOf(title, active.graph, scope, state.selected, selectedLayer)}
       </Text>
       {notice && (
         <Text color={theme.warning} wrap="truncate">

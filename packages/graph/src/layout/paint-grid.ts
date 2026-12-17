@@ -7,7 +7,7 @@ export const DIFF_MARKS = ["added", "removed", "moved", "changed", "kept"] as co
 export type DiffMark = (typeof DIFF_MARKS)[number];
 export type LineStyle = EdgeStatus | DiffMark;
 export type BoxStyle = "box" | DiffMark;
-export type CellStyle = "empty" | "label" | "rule" | BoxStyle | LineStyle;
+export type CellStyle = "empty" | "label" | "rule" | "detail" | BoxStyle | LineStyle;
 export type Cell = { char: string; style: CellStyle; box?: string; edges?: string[] };
 
 export type PaintInput = {
@@ -70,6 +70,11 @@ const paintBox = (grid: Cell[][], box: Box, style: BoxStyle) => {
   const name = box.name.slice(0, box.w - 2);
   const start = box.x + Math.floor((box.w - name.length) / 2);
   [...name].forEach((char, index) => put(start + index, box.y + 1, char));
+  (box.lines ?? []).forEach((line, row) => {
+    [...line].slice(0, box.w - 4).forEach((char, index) => {
+      grid[box.y + 2 + row]![box.x + 2 + index] = { char, style: "detail", box: box.name };
+    });
+  });
 };
 
 export const paintGrid = (input: PaintInput): Cell[][] => {

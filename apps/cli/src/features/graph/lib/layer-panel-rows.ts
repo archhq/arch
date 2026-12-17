@@ -3,7 +3,12 @@ import { plural } from "@/shared/lib/format.ts";
 import type { PanelRow } from "@/shared/lib/panel-row.ts";
 import { glyphs, theme } from "@/shared/lib/theme.ts";
 import { type LayerGroup, layerGroups } from "./layer-groups.ts";
-import { violationsOfLayer } from "./layer-lines.ts";
+import { touches } from "./module-panel-rows.ts";
+
+const violationsOfLayer = (graph: ArchGraph, group: LayerGroup) =>
+  graph.violations.filter((violation) =>
+    group.nodes.some((name) => touches(graph, name, violation)),
+  );
 
 const arrows = (edges: readonly GraphEdge[]): string =>
   edges.map((edge) => `${edge.from} ${glyphs.arrow} ${edge.to}`).join(", ");

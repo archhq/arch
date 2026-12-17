@@ -1,4 +1,4 @@
-import type { GraphAction, GraphMode } from "../model/graph-state.ts";
+import type { GraphAction, GraphMode, GraphScope } from "../model/graph-state.ts";
 
 export type KeyInfo = {
   upArrow?: boolean;
@@ -49,9 +49,9 @@ const commandKeys = (keys: GraphKeys): Record<string, GraphAction> =>
   );
 
 const mapAction = (input: string, key: KeyInfo, keys: GraphKeys): GraphAction => {
-  if (key.escape) return keys.commands ? NONE : { type: "quit" };
+  if (key.escape) return { type: "ascend" };
   if (key.tab) return { type: "layer", by: key.shift ? -1 : 1 };
-  if (key.return) return { type: "evidence" };
+  if (key.return) return { type: "descend" };
   const move = arrowHeading(key, input);
   if (move) return move;
   if (key.ctrl || key.meta) return NONE;
@@ -67,9 +67,6 @@ const mapAction = (input: string, key: KeyInfo, keys: GraphKeys): GraphAction =>
   };
   return Object.hasOwn(letters, input) ? letters[input]! : NONE;
 };
-
-const layerModeAction = (input: string, key: KeyInfo, keys: GraphKeys): GraphAction =>
-  key.escape ? { type: "overview" } : mapAction(input, key, keys);
 
 const evidenceAction = (input: string, key: KeyInfo): GraphAction => {
   if (key.escape || key.backspace || key.delete) return { type: "back" };
@@ -96,7 +93,6 @@ const helpAction = (input: string, key: KeyInfo): GraphAction =>
 
 const MODES: Record<GraphMode, (input: string, key: KeyInfo, keys: GraphKeys) => GraphAction> = {
   map: mapAction,
-  layer: layerModeAction,
   evidence: evidenceAction,
   search: searchAction,
   help: helpAction,
@@ -112,25 +108,22 @@ export const graphAction = (
   keys: GraphKeys,
 ): GraphAction => MODES[mode](isTyping(mode) ? input : input.toLowerCase(), key, keys);
 
-const mapFooter = (keys: GraphKeys, screens: readonly string[]): string => {
-  const quit = `q ${keys.quitLabel ?? "quit"}`;
-  if (!keys.commands) {
-    return ["←↑↓→ move", "enter evidence", "[ ] layer", ...screens, "? help", quit].join(" · ");
-  }
-  const shown = keys.commands
-    .filter((command) => command.isInFooter)
-    .map((command) => `${command.key} ${command.label}`);
-  return [...shown, ...screens, "[ ] layers", "? all keys", quit].join(" · ");
+const ZOOM: Record<GraphScope, string> = {
+  map: "enter zoom",
+  layer: "enter zoom",
+  module: "enter evidence",
 };
+const FOOTER_COMMANDS_IN_SCOPE = 2;
 
-const layerFooter = (keys: GraphKeys, screens: readonly string[]): string => {
+const mapFooter = (keys: GraphKeys, screens: readonly string[], scope: GraphScope): string => {
   const quit = `q ${keys.quitLabel ?? "quit"}`;
+  const isZoomed = scope !== "map";
   if (!keys.commands) {
     return [
-      "↑↓ module",
+      "←↑↓→ move",
+      ZOOM[scope],
+      ...(isZoomed ? ["esc back"] : []),
       "[ ] layer",
-      "enter evidence",
-      "esc overview",
       ...screens,
       "? help",
       quit,
@@ -138,15 +131,24 @@ const layerFooter = (keys: GraphKeys, screens: readonly string[]): string => {
   }
   const shown = keys.commands
     .filter((command) => command.isInFooter)
+    .slice(0, isZoomed ? FOOTER_COMMANDS_IN_SCOPE : undefined)
     .map((command) => `${command.key} ${command.label}`);
-  return [...shown, "[ ] layer", "esc overview", "? all keys", quit].join(" · ");
+  return [
+    ...shown,
+    ...(isZoomed ? [ZOOM[scope], "esc back", "[ ] layer"] : [...screens, ZOOM[scope]]),
+    "? all keys",
+    quit,
+  ].join(" · ");
 };
 
-export const graphFooter = (mode: GraphMode, keys: GraphKeys): string => {
+export const graphFooter = (
+  mode: GraphMode,
+  keys: GraphKeys,
+  scope: GraphScope = "map",
+): string => {
   const screens = [...(keys.hasFlows ? ["f flows"] : []), ...(keys.hasRules ? ["r rules"] : [])];
   const footers: Record<GraphMode, string> = {
-    map: mapFooter(keys, screens),
-    layer: layerFooter(keys, screens),
+    map: mapFooter(keys, screens, scope),
     evidence: "↑↓/jk choose · enter open in $EDITOR · esc back · q quit",
     search: "type a module name · enter jump · esc cancel",
     help: "esc/? close",
@@ -157,9 +159,10 @@ export const graphFooter = (mode: GraphMode, keys: GraphKeys): string => {
 
 export const graphHelp = (keys: GraphKeys): string[] => [
   "←↑↓→ or h j k l   move between modules; the view follows the selection",
-  "[ ] or tab        focus a layer: its modules in detail, the other layers folded",
-  "  ↑↓ in a layer   next or previous module; esc back to the overview",
-  "enter             show the evidence of the selected module",
+  "enter             zoom: the layer of the module as a graph, then the module with its links,",
+  "                  then the evidence of the module",
+  "esc               one step back out of a zoom",
+  "[ ] or tab        the layer above or below, as a graph",
   "  ↑↓ then enter   open the cited line in $VISUAL or $EDITOR",
   ...(keys.hasFlows ? ["f                 flows as sequence diagrams"] : []),
   ...(keys.hasRules ? ["r                 violations grouped by rule"] : []),
