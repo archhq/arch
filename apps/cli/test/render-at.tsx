@@ -3,7 +3,7 @@ import { stripVTControlCharacters } from "node:util";
 import { render } from "ink";
 import type { ReactNode } from "react";
 
-class SizedStdout extends EventEmitter {
+export class SizedStdout extends EventEmitter {
   frames: string[] = [];
   readonly columns: number;
   readonly rows: number;
@@ -12,13 +12,14 @@ class SizedStdout extends EventEmitter {
     this.columns = columns;
     this.rows = rows;
   }
-  write = (frame: string) => {
+  write = (frame: string, callback?: () => void) => {
     this.frames.push(frame);
+    callback?.();
     return true;
   };
 }
 
-class TestStdin extends EventEmitter {
+export class TestStdin extends EventEmitter {
   isTTY = true;
   private data: string | null = null;
   write = (data: string) => {

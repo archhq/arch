@@ -1,4 +1,4 @@
-import { useInput } from "ink";
+import { useInput } from "@/shared/hooks/use-input.ts";
 import { type RulesKeys, rulesAction } from "../lib/rules-keymap.ts";
 import type { RulesAction } from "../model/rules-state.ts";
 

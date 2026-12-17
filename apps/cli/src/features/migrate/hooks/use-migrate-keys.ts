@@ -1,4 +1,4 @@
-import { useInput } from "ink";
+import { useInput } from "@/shared/hooks/use-input.ts";
 import {
   type MigrateKeyAction,
   type MigrateMode,

@@ -10,6 +10,8 @@ import { renderPage } from "@/features/html-view/lib/render-page.ts";
 import { type HtmlServer, serveHtml } from "@/app/runners/view/serve-html.ts";
 import { DEFAULT_DIFF_REF } from "@/app/runners/view/load-diff.ts";
 import { type ViewData, loadView } from "@/app/runners/view/load-view.ts";
+import { holdScreen } from "@/shared/ui/render-full-screen.tsx";
+import { suspendingPrompter } from "@/shared/lib/suspending-prompter.ts";
 import type { ViewerState } from "@/views/viewer/viewer-view.tsx";
 import { ensureProject } from "./ensure-project.ts";
 import { ensureProviders } from "./ensure-providers.ts";
@@ -35,22 +37,31 @@ const openWebView = async (
   return { server, notice: `Opened ${server.url} (it stays up while arch runs)` };
 };
 
-export const runHome = async (ctx: CliContext): Promise<number> => {
-  await ensureProviders(ctx);
-  const ready = await ensureProject(ctx);
-  if (!ready.isReady) return ready.exitCode;
-  const { launchViewer } = await import("@/app/runners/view/launch-viewer.tsx");
-  let state: ViewerState = { screen: "graph" };
-  let notice = ready.notice;
+export const runHome = async (outer: CliContext): Promise<number> => {
+  await ensureProviders(outer);
+  const warnings: string[] = [];
+  const ctx: CliContext = {
+    ...outer,
+    prompter: suspendingPrompter(outer.prompter),
+    err: (text) => {
+      if (text.startsWith("arch:")) warnings.push(text.trim());
+    },
+  };
+  const screen = holdScreen();
   let web: HtmlServer | undefined;
   try {
+    const ready = await ensureProject(ctx);
+    if (!ready.isReady) return ready.exitCode;
+    const { launchViewer } = await import("@/app/runners/view/launch-viewer.tsx");
+    let state: ViewerState = { screen: "graph" };
+    let notice = [ready.notice, ...warnings.splice(0)].filter(Boolean).join(" · ");
     for (;;) {
       const data = await loadView(ctx.cwd).catch((error: unknown) => {
         throw new CliError(`arch: ${(error as Error).message}`, {
           hint: "Fix arch/spec.js, then run arch again.",
         });
       });
-      const shown = [notice, data.notice].filter(Boolean).join(" · ");
+      const shown = [notice, ...warnings.splice(0), data.notice].filter(Boolean).join(" · ");
       const exit = await launchViewer(
         withNotice(data, shown),
         state,
@@ -64,10 +75,11 @@ export const runHome = async (ctx: CliContext): Promise<number> => {
         const opened = await openWebView(ctx, web);
         web = opened.server;
         notice = opened.notice;
-      } else if (hasHomeCommand(key)) notice = await runHomeCommand(ctx, key, text);
+      } else if (hasHomeCommand(key)) notice = (await runHomeCommand(ctx, key, text)) ?? "";
       else notice = failureNotice({ message: `no command on ${key}` });
     }
   } finally {
+    await screen.release();
     await web?.close();
   }
 };

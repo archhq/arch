@@ -1,4 +1,4 @@
-import { useInput } from "ink";
+import { useInput } from "@/shared/hooks/use-input.ts";
 import { type GraphKeys, graphAction } from "../lib/graph-keymap.ts";
 import type { GraphAction, GraphMode } from "../model/graph-state.ts";
 

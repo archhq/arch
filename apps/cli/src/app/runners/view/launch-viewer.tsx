@@ -1,6 +1,6 @@
 import type { GraphCommand } from "@/features/graph/lib/graph-keymap.ts";
 import type { OpenEditor } from "@/shared/lib/open-editor.ts";
-import { type TuiStreams, openTui } from "@/shared/ui/render-full-screen.tsx";
+import { type TuiStreams, openTui, suspendScreen } from "@/shared/ui/render-full-screen.tsx";
 import type { CommandCall } from "@/views/graph/graph-view.tsx";
 import { type ViewerState, ViewerView } from "@/views/viewer/viewer-view.tsx";
 import type { ViewData } from "./load-view.ts";
@@ -45,6 +45,7 @@ export const launchViewer = async (
     await tui.done;
     if (called) return called;
     if (opened === undefined) return undefined;
-    openEditor(opened);
+    const target = opened;
+    await suspendScreen(async () => openEditor(target));
   }
 };

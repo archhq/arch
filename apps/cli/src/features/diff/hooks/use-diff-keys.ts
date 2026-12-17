@@ -1,4 +1,4 @@
-import { useInput } from "ink";
+import { useInput } from "@/shared/hooks/use-input.ts";
 import { diffAction } from "../lib/diff-keymap.ts";
 import type { DiffAction } from "../model/diff-state.ts";
 

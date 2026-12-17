@@ -1,4 +1,4 @@
-import { useInput } from "ink";
+import { useInput } from "@/shared/hooks/use-input.ts";
 import { type FlowsKeys, flowsAction } from "../lib/flows-keymap.ts";
 import type { FlowsAction, FlowsMode } from "../model/flows-state.ts";
 

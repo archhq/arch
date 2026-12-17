@@ -1,4 +1,4 @@
-import { useInput } from "ink";
+import { useInput } from "@/shared/hooks/use-input.ts";
 
 export const useBusyKeys = (onCancel: () => void): void => {
   useInput((input, key) => {
