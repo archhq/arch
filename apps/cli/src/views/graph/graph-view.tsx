@@ -3,6 +3,9 @@ import { Box, Text } from "ink";
 import { useMemo, useState } from "react";
 import { useGraphKeys } from "@/features/graph/hooks/use-graph-keys.ts";
 import { cellLines } from "@/features/graph/lib/cell-lines.ts";
+import { layerGroups } from "@/features/graph/lib/layer-groups.ts";
+import { layerLines } from "@/features/graph/lib/layer-lines.ts";
+import { layerPanelRows } from "@/features/graph/lib/layer-panel-rows.ts";
 import { defaultSelection } from "@/features/graph/lib/default-selection.ts";
 import { type GraphKeys, graphFooter, graphHelp } from "@/features/graph/lib/graph-keymap.ts";
 import { listOrder, moduleListLines } from "@/features/graph/lib/module-list-rows.ts";
@@ -75,10 +78,15 @@ export const GraphView = ({
   );
   const isNarrow = width < NARROW_WIDTH;
   const rows = useMemo(() => modulePanelRows(graph, state.selected), [graph, state.selected]);
+  const groups = useMemo(() => layerGroups(graph), [graph]);
+  const selectedLayer = graph.nodes.find((node) => node.name === state.selected)?.layer ?? "";
+  const isLayerView = !isNarrow && state.isLayered === true && state.mode !== "help";
+  const panelRows =
+    isLayerView && state.mode !== "evidence" ? layerPanelRows(graph, selectedLayer) : rows;
   const targets = panelTargets(rows);
   const order = useMemo(() => listOrder(graph), [graph]);
   const panelHeight = Math.min(
-    rows.length,
+    panelRows.length,
     Math.max(MIN_PANEL_ROWS, Math.floor((height - CHROME_ROWS) * PANEL_SHARE)),
   );
   const prompt =
@@ -94,6 +102,7 @@ export const GraphView = ({
   const context: GraphContext = {
     boxes: layout.boxes,
     order,
+    groups: groups.map((group) => group.nodes),
     isNarrow,
     targets: targets.length,
     view,
@@ -109,7 +118,10 @@ export const GraphView = ({
     send: () => {
       const text = state.query.trim();
       if (state.command && text !== "")
-        onCommand?.({ key: state.command, text }, { ...state, mode: "map", query: "" });
+        onCommand?.(
+          { key: state.command, text },
+          { ...state, mode: state.isLayered ? "layer" : "map", query: "" },
+        );
     },
   };
   const act = (action: GraphAction) => {
@@ -126,17 +138,27 @@ export const GraphView = ({
     view,
     total,
   );
+  const layered = useMemo(
+    () => layerLines(graph, groups, state.selected, width),
+    [graph, groups, state.selected, width],
+  );
   const listLines = useMemo(() => moduleListLines(graph, state.selected), [graph, state.selected]);
   const mapLines =
     state.mode === "help"
       ? graphHelp(keys).map((line, index) => plainLine(`help-${index}`, line))
-      : isNarrow
+      : isLayerView
         ? windowAround(
-            listLines,
-            listLines.findIndex((line) => line.key === `module-${state.selected}`),
+            layered,
+            layered.findIndex((line) => line.key === `module-${state.selected}`),
             mapHeight,
           )
-        : cellLines(cells, { ...offset, ...view }, state.selected);
+        : isNarrow
+          ? windowAround(
+              listLines,
+              listLines.findIndex((line) => line.key === `module-${state.selected}`),
+              mapHeight,
+            )
+          : cellLines(cells, { ...offset, ...view }, state.selected);
   const footer =
     state.mode === "search"
       ? `/${state.query}▏ · ${graphFooter("search", keys)}`
@@ -159,7 +181,7 @@ export const GraphView = ({
         {"─".repeat(width)}
       </Text>
       <Box height={panelHeight} flexDirection="column">
-        <TextLines lines={panelLines(rows, panelHeight, focused)} />
+        <TextLines lines={panelLines(panelRows, panelHeight, focused)} />
       </Box>
       {prompt && (
         <Text wrap="truncate-start" color={theme.selected}>

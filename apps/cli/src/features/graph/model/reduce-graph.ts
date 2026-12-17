@@ -1,11 +1,12 @@
 import type { Box } from "@arch/graph";
 import { type Heading, neighborOf, stepInList } from "../lib/neighbor.ts";
 import { type Size, followViewport } from "../lib/viewport.ts";
-import type { GraphAction, GraphState } from "./graph-state.ts";
+import type { GraphAction, GraphMode, GraphState } from "./graph-state.ts";
 
 export type GraphContext = {
   boxes: readonly Box[];
   order: readonly string[];
+  groups: readonly (readonly string[])[];
   isNarrow: boolean;
   targets: number;
   view: Size;
@@ -24,19 +25,40 @@ const select = (state: GraphState, name: string, context: GraphContext): GraphSt
   ),
 });
 
-const move = (state: GraphState, heading: Heading, context: GraphContext): GraphState =>
-  select(
+const homeMode = (state: GraphState): GraphMode => (state.isLayered ? "layer" : "map");
+
+const stepInLayers = (order: readonly string[], selected: string, heading: Heading): string => {
+  const step = heading === "up" || heading === "left" ? -1 : 1;
+  return order[order.indexOf(selected) + step] ?? selected;
+};
+
+const move = (state: GraphState, heading: Heading, context: GraphContext): GraphState => {
+  if (state.isLayered)
+    return select(state, stepInLayers(context.order, state.selected, heading), context);
+  return select(
     state,
     context.isNarrow
       ? stepInList(context.order, state.selected, heading)
       : neighborOf(context.boxes, state.selected, heading),
     context,
   );
+};
+
+const focusLayer = (state: GraphState, by: number, context: GraphContext): GraphState => {
+  const current = Math.max(
+    0,
+    context.groups.findIndex((group) => group.includes(state.selected)),
+  );
+  const target = Math.min(context.groups.length - 1, Math.max(0, current + by));
+  const name = context.groups[target]?.[0] ?? state.selected;
+  const moved = select(state, name, context);
+  return context.isNarrow ? moved : { ...moved, isLayered: true, mode: "layer" };
+};
 
 const jump = (state: GraphState, context: GraphContext): GraphState => {
   const query = state.query.trim().toLowerCase();
   const found = context.order.find((name) => name.toLowerCase().includes(query));
-  const back = { ...state, mode: "map" as const, query: "" };
+  const back = { ...state, mode: homeMode(state), query: "" };
   return found === undefined || query === "" ? back : select(back, found, context);
 };
 
@@ -51,7 +73,10 @@ const REDUCERS: Partial<Record<GraphAction["type"], Reducer>> = {
     action.type === "cursor"
       ? { ...state, cursor: Math.min(context.targets - 1, Math.max(0, state.cursor + action.by)) }
       : state,
-  back: (state) => ({ ...state, mode: "map", query: "" }),
+  back: (state) => ({ ...state, mode: homeMode(state), query: "" }),
+  layer: (state, action, context) =>
+    action.type === "layer" ? focusLayer(state, action.by, context) : state,
+  overview: (state) => ({ ...state, isLayered: false, mode: "map", query: "" }),
   ask: (state, action) =>
     action.type === "ask" ? { ...state, mode: "command", command: action.key, query: "" } : state,
   search: (state) => ({ ...state, mode: "search", query: "" }),

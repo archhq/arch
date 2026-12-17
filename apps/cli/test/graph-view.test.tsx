@@ -66,7 +66,7 @@ describe("GraphView", () => {
         provides GameEngine
       violations
         ✗ domain-pure: poker depends on storage, which domain-pure forbids
-      ←↑↓→/hjkl move · enter evidence · / search · ? help · q quit"
+      ←↑↓→ move · enter evidence · [ ] layer · ? help · q quit"
     `);
   });
 
@@ -110,7 +110,7 @@ describe("GraphView", () => {
         ✗ domain-pure: poker depends on storage, which domain-pure forbids
           why: domain must not depend on transport, infra
           src/domain/poker/engine.ts:3  import x from "../src/infra/storage/table-rep…
-      ←↑↓→/hjkl move · enter evidence · / search · ? help · q quit"
+      ←↑↓→ move · enter evidence · [ ] layer · ? help · q quit"
     `);
   });
 
@@ -153,7 +153,7 @@ describe("GraphView", () => {
     expect(opened[0]?.state.mode).toBe("evidence");
 
     view.stdin.write("\u001B");
-    await until(view.lastFrame, "/ search");
+    await until(view.lastFrame, "? help");
     view.stdin.write("q");
     await until(() => (hasQuit() ? "quit" : ""), "quit");
   });
@@ -175,9 +175,83 @@ describe("GraphView", () => {
     view.stdin.write("?");
     await until(view.lastFrame, "lines: blue contract");
     view.stdin.write("\u001B");
-    await until(view.lastFrame, "/ search");
+    await until(view.lastFrame, "? help");
 
     expect(found).toContain("  ← poker  breaks domain-pure");
+  });
+});
+
+describe("GraphView layer focus", () => {
+  it("opens a layer on ], shows its modules in detail and folds the others", async () => {
+    const { view } = mount(110);
+    await until(view.lastFrame, "q quit");
+
+    view.stdin.write("[");
+    const frame = await until(view.lastFrame, "esc overview");
+
+    expect(`\n${trimFrame(frame)}`).toMatchInlineSnapshot(`
+      "
+      arch view · discord-poker · 6 modules · 3 errors · 1 warning
+      ▸ infra  1 module · ✗ 3 violations
+      ▸ transport  2 modules
+      ▾ application ──────────────────────────────────────────────────────────────────────────────────── 2 modules
+        › lobby  src/app/lobby · 1 file
+          uses      poker, storage
+          used by   none
+          contracts consumes GameEngine · consumes TableRepo
+          session  src/app/session · 1 file
+          uses      poker, ws
+          used by   none
+          contracts consumes GameEngine · consumes Realtime
+      ▸ domain  1 module · ✗ 3 violations
+
+
+
+
+
+
+
+
+
+
+      ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+      application · 2 modules · 2 files
+      depends on
+        → infra  1 edge  lobby → storage
+        → transport  1 edge  session → ws
+        → domain  2 edges  lobby → poker, session → poker
+      ↑↓ module · [ ] layer · enter evidence · esc overview · ? help · q quit"
+    `);
+    view.stdin.write("l");
+    await until(view.lastFrame, "› session");
+  });
+
+  it("steps between layers with [ and ], and esc goes back to the overview", async () => {
+    const { view, hasQuit } = mount(110);
+    await until(view.lastFrame, "q quit");
+
+    view.stdin.write("[");
+    await until(view.lastFrame, "▾ application");
+    view.stdin.write("]");
+    await until(view.lastFrame, "▾ domain");
+    view.stdin.write("[");
+    await until(view.lastFrame, "▾ application");
+    view.stdin.write("\u001b");
+    const overview = await until(view.lastFrame, "┌");
+
+    expect(overview).toContain("┌");
+    expect(hasQuit()).toBe(false);
+  });
+
+  it("summarises the layer below: what it depends on, who uses it and what breaks", async () => {
+    const { view } = mount(110);
+    await until(view.lastFrame, "q quit");
+
+    view.stdin.write("[");
+    const frame = await until(view.lastFrame, "application · 2 modules");
+
+    expect(frame).toMatch(/application · 2 modules/);
+    expect(frame).toContain("→ domain");
   });
 });
 
@@ -212,7 +286,9 @@ describe("GraphView with commands", () => {
     const { view, calls } = mountWithCommands();
     const frame = await until(view.lastFrame, "? all keys");
 
-    expect(frame).toContain("e edit · u scan · f flows · r rules · ? all keys · q quit");
+    expect(frame).toContain(
+      "e edit · u scan · f flows · r rules · [ ] layers · ? all keys · q quit",
+    );
     expect(frame).toContain("arch · discord-poker");
 
     view.stdin.write("U");

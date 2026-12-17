@@ -1,7 +1,7 @@
 import type { Heading } from "../lib/neighbor.ts";
 import type { Offset } from "../lib/viewport.ts";
 
-export type GraphMode = "map" | "evidence" | "search" | "help" | "command";
+export type GraphMode = "map" | "evidence" | "search" | "help" | "command" | "layer";
 
 export type GraphState = {
   selected: string;
@@ -10,6 +10,7 @@ export type GraphState = {
   cursor: number;
   query: string;
   command?: string;
+  isLayered?: boolean;
 };
 
 export type GraphAction =
@@ -18,6 +19,8 @@ export type GraphAction =
   | { type: "cursor"; by: number }
   | { type: "open" }
   | { type: "back" }
+  | { type: "layer"; by: number }
+  | { type: "overview" }
   | { type: "search" }
   | { type: "type"; text: string }
   | { type: "erase" }

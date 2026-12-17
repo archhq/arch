@@ -49,7 +49,7 @@ const contractRows = (graph: ArchGraph, name: string): PanelRow[] => {
 
 const SUBJECT_SEPARATOR = "+";
 
-const touches = (graph: ArchGraph, name: string, violation: Violation): boolean => {
+export const touches = (graph: ArchGraph, name: string, violation: Violation): boolean => {
   const subject = violation.id.split(":")[1] ?? "";
   if (subject.split(SUBJECT_SEPARATOR).includes(name)) return true;
   return graph.edges.some(

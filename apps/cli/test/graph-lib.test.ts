@@ -1,3 +1,4 @@
+import { layerGroups } from "@/features/graph/lib/layer-groups.ts";
 import { readFacts } from "@arch/facts";
 import { describe, expect, it } from "vitest";
 import { graphAction, graphFooter, graphHelp } from "@/features/graph/lib/graph-keymap.ts";
@@ -5,7 +6,7 @@ import { neighborOf, stepInList } from "@/features/graph/lib/neighbor.ts";
 import { modulePanelRows } from "@/features/graph/lib/module-panel-rows.ts";
 import { viewNotice } from "@/features/graph/lib/view-notice.ts";
 import { followViewport } from "@/features/graph/lib/viewport.ts";
-import { initialGraphState } from "@/features/graph/model/graph-state.ts";
+import { type GraphState, initialGraphState } from "@/features/graph/model/graph-state.ts";
 import { type GraphContext, reduceGraph } from "@/features/graph/model/reduce-graph.ts";
 import { windowAround } from "@/shared/lib/window-around.ts";
 import { pokerView } from "./view-fixture.ts";
@@ -13,6 +14,7 @@ import { pokerView } from "./view-fixture.ts";
 const { graph, layout } = pokerView();
 const context: GraphContext = {
   boxes: layout.boxes,
+  groups: layerGroups(graph).map((group) => group.nodes),
   order: ["storage", "ws", "discord", "lobby", "session", "poker"],
   isNarrow: false,
   targets: 2,
@@ -173,5 +175,52 @@ describe("viewNotice and windowAround", () => {
     expect(windowAround([1, 2, 3, 4, 5], 4, 2)).toEqual([4, 5]);
     expect(windowAround([1, 2, 3, 4, 5], 0, 2)).toEqual([1, 2]);
     expect(windowAround([1, 2, 3, 4, 5], 2, 3)).toEqual([2, 3, 4]);
+  });
+});
+
+describe("layer focus", () => {
+  const layered = (selected: string) => ({ ...initialGraphState(selected), isLayered: true });
+
+  it("focuses the neighbouring layer on [ and ], starting at its first module", () => {
+    const down = reduceGraph(initialGraphState("lobby"), { type: "layer", by: 1 }, context);
+    const up = reduceGraph(initialGraphState("lobby"), { type: "layer", by: -1 }, context);
+
+    expect(down).toMatchObject({ selected: "poker", mode: "layer", isLayered: true });
+    expect(up).toMatchObject({ selected: "ws", mode: "layer" });
+  });
+
+  it("stops at the first and the last layer", () => {
+    const first = reduceGraph(layered("storage"), { type: "layer", by: -1 }, context);
+    const last = reduceGraph(layered("poker"), { type: "layer", by: 1 }, context);
+
+    expect([first.selected, last.selected]).toEqual(["storage", "poker"]);
+  });
+
+  it("walks the modules of all layers in order on arrows, and returns to the layer after evidence", () => {
+    let state: GraphState = { ...layered("ws"), mode: "layer" };
+    state = reduceGraph(state, { type: "move", heading: "down" }, context);
+    state = reduceGraph(state, { type: "move", heading: "right" }, context);
+
+    expect(state.selected).toBe("lobby");
+
+    state = reduceGraph(state, { type: "move", heading: "up" }, context);
+    expect(state.selected).toBe("discord");
+
+    const evidence = reduceGraph(state, { type: "evidence" }, context);
+    expect(reduceGraph(evidence, { type: "back" }, context).mode).toBe("layer");
+    expect(reduceGraph(state, { type: "overview" }, context)).toMatchObject({
+      mode: "map",
+      isLayered: false,
+    });
+  });
+
+  it("only jumps in a narrow screen, where the list shows every layer", () => {
+    const next = reduceGraph(
+      initialGraphState("storage"),
+      { type: "layer", by: 1 },
+      { ...context, isNarrow: true },
+    );
+
+    expect(next).toMatchObject({ selected: "ws", mode: "map" });
   });
 });

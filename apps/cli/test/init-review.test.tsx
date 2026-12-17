@@ -91,7 +91,9 @@ describe("InitGraphView", () => {
 
     expect(frame).toContain("arch init · the drafted architecture · discord-poker");
     expect(frame).toContain("│ poker │");
-    expect(frame).toContain("a write arch/spec.js · r refine · ? all keys · q discard");
+    expect(frame).toContain(
+      "a write arch/spec.js · r refine · [ ] layers · ? all keys · q discard",
+    );
     view.unmount();
   });
 
