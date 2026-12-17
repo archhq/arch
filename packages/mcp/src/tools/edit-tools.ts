@@ -35,7 +35,7 @@ export const checkRulesTool = defineTool({
 export const proposeSpecPatchTool = defineTool({
   name: "propose_spec_patch",
   description:
-    "Submit your change to arch/spec.js as a patch: a rationale and ops applied in order. arch checks it and answers what to fix; call it again with the fixed patch until it is accepted. When the spec is already right and only the code has to change, send empty ops with a rationale.",
+    "Submit your change to arch/spec.js as a patch: a rationale and ops applied in order. arch checks it and answers what to fix; call it again with the fixed patch until it is accepted. Send empty ops with a rationale only when the spec already declares everything and just the code has to change.",
   input: Patch,
   isReadOnly: false,
 });

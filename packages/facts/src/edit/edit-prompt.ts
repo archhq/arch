@@ -3,7 +3,8 @@ Read the spec with get_spec and the real dependencies with get_facts. Try ideas 
 A patch has a rationale and ops applied in order: addModule, removeModule, moveModule (to another layer), renameModule, setPath, addContract, updateContract (null clears owner or schema), removeContract, setDeps (deps, provides, consumes), addFlow, updateFlow, removeFlow, addRule (with an id and a why), removeRule, setInfra, removeInfra.
 Renaming a module rewrites every reference to it. Removing a module, contract or infra node that is still referenced is refused: change the references first, earlier in the same patch. Keep the why of every rule you keep, and give every new rule a why.
 Change only what the request needs. If the request is ambiguous and the answer changes the patch, ask with ask_user, at most 3 times.
-If the spec already says the right thing and only the code breaks it (a violation of a rule the spec states correctly), do not invent a spec change: submit a patch with an empty ops list and a rationale that says what in the code has to change. arch then plans that code change.
+A fix that adds a boundary (a port or contract the inner layer owns, a new module, a new dependency) belongs in the spec, so the graph shows the new structure: add the contract, set provides on the module that owns it and consumes on the one that uses it, and move or remove the dependency that broke the rule. Fixing a violation by inverting a dependency always needs those ops.
+Only when the spec already declares everything the fix needs and just the code is out of line with it (a stray import of something the spec already forbids, with nothing new to draw), submit a patch with an empty ops list and a rationale that says what in the code has to change. arch then plans that code change.
 Submit the patch with propose_spec_patch. If arch rejects it, fix what it lists and call propose_spec_patch again.`;
 
 export type EditPromptInput = {
