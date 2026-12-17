@@ -21,7 +21,14 @@ export type Route = {
   leave: Direction;
   enter: Direction;
 };
-export type RouteArea = { width: number; height: number; minX: number; boxes: readonly Box[] };
+export type RouteArea = {
+  width: number;
+  height: number;
+  minX: number;
+  maxX?: number;
+  rules?: readonly number[];
+  boxes: readonly Box[];
+};
 export type RouteRequest = { from: string; to: string };
 
 const STEP_COST = 1;
@@ -72,7 +79,11 @@ export const createRouter = (area: RouteArea) => {
   const nearBox = new Uint8Array(cells);
   const used = new Uint8Array(cells);
   const at = (x: number, y: number) => y * width + x;
-  const inside = (x: number, y: number) => x >= area.minX && y >= 0 && x < width && y < height;
+  const maxX = area.maxX ?? width;
+  const inside = (x: number, y: number) => x >= area.minX && y >= 0 && x < maxX && y < height;
+  for (const row of area.rules ?? []) {
+    for (let x = area.minX; x < maxX; x++) used[at(x, row)]! |= HORIZONTAL_USE;
+  }
   for (const box of area.boxes) {
     for (let y = box.y - 1; y <= box.y + box.h; y++) {
       for (let x = box.x - 1; x <= box.x + box.w; x++) {

@@ -19,8 +19,8 @@ export type PaintStyles = {
   box?: (node: GraphNode) => BoxStyle;
 };
 
-const MIN_CHANNEL = 4;
-const MAX_CHANNEL = 9;
+const MIN_CHANNEL = 6;
+const MAX_CHANNEL = 10;
 
 const channelHeights = (bandOf: Map<string, number>, bands: number, edges: readonly GraphEdge[]) =>
   Array.from({ length: Math.max(0, bands - 1) }, (_, gap) => {
@@ -44,7 +44,10 @@ export const layoutGraph = (graph: ArchGraph): GraphLayout => {
     bands.map((band, index) => ({ layer: band.layer, nodes: ordered[index]! })),
     channelHeights(bandOf, bands.length, graph.edges),
   );
-  const routes = routeEdges(placement, graph.edges);
+  const routes = routeEdges(
+    { ...placement, rules: placement.labels.map((label) => label.y) },
+    graph.edges,
+  );
   const edgeOf = new Map(graph.edges.map((edge) => [`${edge.from}→${edge.to}`, edge]));
   return {
     width: placement.width,

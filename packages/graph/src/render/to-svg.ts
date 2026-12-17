@@ -59,6 +59,7 @@ export const graphSvg = (
   ];
   for (const label of layout.labels) {
     parts.push(
+      `<line class="layer-rule" x1="0" x2="${(label.x - 1) * CELL_WIDTH}" y1="${cy(label.y)}" y2="${cy(label.y)}" stroke="currentColor" stroke-opacity=".25"/>`,
       `<text class="layer" x="${label.x * CELL_WIDTH}" y="${cy(label.y) + FONT_SIZE / 3}">${escapeXml(label.text)}</text>`,
     );
   }

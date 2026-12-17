@@ -6,6 +6,7 @@ export type Placement = {
   width: number;
   height: number;
   minX: number;
+  maxX: number;
 };
 
 export const BOX_HEIGHT = 3;
@@ -13,8 +14,10 @@ export const MIN_BOX_WIDTH = 9;
 const BOX_PADDING = 4;
 const GUTTER = 6;
 const MARGIN_X = 3;
-const MARGIN_Y = 1;
-const LABEL_GAP = 1;
+const MARGIN_Y = 2;
+const RULE_ABOVE_BOX = 2;
+const LABEL_GAP = 2;
+const MIN_X = 1;
 
 export type PlacedBand = { layer: string; nodes: string[] };
 
@@ -28,9 +31,11 @@ export const placeBoxes = (
   channels: readonly number[],
 ): Placement => {
   const labelWidth = Math.max(0, ...bands.map((band) => band.layer.length));
-  const minX = labelWidth + LABEL_GAP;
+  const minX = MIN_X;
   const originX = minX + MARGIN_X;
   const widest = Math.max(0, ...bands.map((band) => bandWidth(band.nodes)));
+  const maxX = originX + widest + MARGIN_X;
+  const width = maxX + labelWidth + LABEL_GAP;
   const boxes: Box[] = [];
   const labels: Label[] = [];
   let y = MARGIN_Y;
@@ -41,8 +46,8 @@ export const placeBoxes = (
       boxes.push({ name, layer: band.layer, x, y, w, h: BOX_HEIGHT });
       x += w + GUTTER;
     }
-    labels.push({ text: band.layer, x: 0, y: y + 1 });
+    labels.push({ text: band.layer, x: width - band.layer.length, y: y - RULE_ABOVE_BOX });
     y += BOX_HEIGHT + (channels[index] ?? 0);
   });
-  return { boxes, labels, width: originX + widest + MARGIN_X, height: y + MARGIN_Y, minX };
+  return { boxes, labels, width, height: y + MARGIN_Y - 1, minX, maxX };
 };

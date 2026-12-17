@@ -7,8 +7,8 @@ export const DIFF_MARKS = ["added", "removed", "moved", "changed", "kept"] as co
 export type DiffMark = (typeof DIFF_MARKS)[number];
 export type LineStyle = EdgeStatus | DiffMark;
 export type BoxStyle = "box" | DiffMark;
-export type CellStyle = "empty" | "label" | BoxStyle | LineStyle;
-export type Cell = { char: string; style: CellStyle; box?: string };
+export type CellStyle = "empty" | "label" | "rule" | BoxStyle | LineStyle;
+export type Cell = { char: string; style: CellStyle; box?: string; edges?: string[] };
 
 export type PaintInput = {
   width: number;
@@ -77,12 +77,16 @@ export const paintGrid = (input: PaintInput): Cell[][] => {
     Array.from({ length: input.width }, () => ({ char: " ", style: "empty" as CellStyle })),
   );
   for (const label of input.labels) {
+    for (let x = 0; x < label.x - 1; x++) grid[label.y]![x] = { char: "─", style: "rule" };
     [...label.text].forEach((char, index) => {
       grid[label.y]![label.x + index] = { char, style: "label" };
     });
   }
   for (const box of input.boxes) paintBox(grid, box, input.boxStyle?.(box) ?? "box");
-  const masks = new Map<string, { mask: number; style: LineStyle; arrow?: Direction }>();
+  const masks = new Map<
+    string,
+    { mask: number; style: LineStyle; arrow?: Direction; edges: Set<string> }
+  >();
   const key = (x: number, y: number) => `${x},${y}`;
   for (const route of input.routes) {
     route.points.forEach((point, index) => {
@@ -101,6 +105,7 @@ export const paintGrid = (input: PaintInput): Cell[][] => {
       masks.set(key(point.x, point.y), {
         mask: (existing?.mask ?? 0) | BIT[before] | BIT[after],
         style,
+        edges: new Set([...(existing?.edges ?? []), route.from, route.to]),
         ...(isEnd
           ? { arrow: route.enter }
           : existing?.arrow === undefined
@@ -121,7 +126,7 @@ export const paintGrid = (input: PaintInput): Cell[][] => {
         : ((DASHED_STYLES.has(cell.style) ? DASHED[cell.mask] : undefined) ??
           LINE_CHARS[cell.mask] ??
           "┼");
-    grid[y]![x] = { char, style: cell.style };
+    grid[y]![x] = { char, style: cell.style, edges: [...cell.edges] };
   }
   return grid;
 };
