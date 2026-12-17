@@ -1,8 +1,8 @@
 import { buildEditPrompt, checkFreshness, readFacts, readProjectSources } from "@arch/facts";
 import type { AskUserInput } from "@arch/mcp";
-import { diffViews } from "@arch/graph";
+import { withExistingViolations } from "@arch/migrate";
 import { checkRules } from "@arch/rules";
-import type { Migration, Patch, ProviderProfile, Spec } from "@arch/schema";
+import type { Impact, Migration, Patch, ProviderProfile, Spec } from "@arch/schema";
 import { findProjectRoot, projectPaths, writeSpecFile } from "@arch/spec";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
 import { colors } from "@/shared/lib/colors.ts";
@@ -17,9 +17,9 @@ import { confirmStart } from "@/app/runners/plan/confirm-start.ts";
 import { planMigration } from "@/app/runners/plan/run-plan.ts";
 import { withBusy } from "@/app/runners/home/with-busy.ts";
 import { roleProvider } from "@/app/runners/scan/role-provider.ts";
-import { specGraph } from "@/app/runners/view/load-diff.ts";
 import { mergeMigration } from "@/app/runners/migrate/merge-migration.ts";
 import { type EarlyPlan, dropPlan, planEarly } from "./early-plan.ts";
+import { proposalViews } from "./proposal-views.ts";
 import type { ProposalShown } from "./launch-edit.tsx";
 import type { EditState } from "./edit-ports.ts";
 import { type EditRecord, openEditRecord } from "./edit-record.ts";
@@ -36,9 +36,14 @@ const promptOf = (args: EditArgs): string => {
   });
 };
 
-/** The architecture as intended, before and after: the graph of the spec, not of the code that has yet to follow it. */
-const proposalViews = (state: EditState, after: Spec) =>
-  diffViews(specGraph(state.spec), specGraph(after));
+/** The impact line with what is already broken, since the plan fixes that along with the change. */
+const impactLine = (state: EditState, after: Spec, impact: Impact): string =>
+  state.facts
+    ? withExistingViolations(
+        impact,
+        checkRules({ spec: after, facts: state.facts, unmapped: state.unmapped }).violations,
+      ).summary
+    : impact.summary;
 
 const decide = async (
   ctx: CliContext,
@@ -183,7 +188,7 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
             views: proposalViews(state, accepted.after),
             request,
             rationale: accepted.patch.rationale,
-            impact: accepted.impact.summary,
+            impact: impactLine(state, accepted.after, accepted.impact),
             tasks: early?.tasks ?? [],
             ...(early?.note ? { note: early.note } : {}),
           }),

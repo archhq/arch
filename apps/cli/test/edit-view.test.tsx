@@ -92,7 +92,7 @@ describe("ProposalView", () => {
       Plan · 2 tasks, run in a branch of their own
         T1  Move storage into the domain
         T2  Add the bots module  (after T1)
-      After · +0 violations, 3 resolved, 0 files to change, 3 modules changed
+      Before and after · +0 violations, 3 resolved, 0 files to change, 3 modules changed
       ──────────────────────────────────────────────────────────────────────────────────────────────────── transport
 
                  ┌───────┐      ┌─────────┐
@@ -124,16 +124,16 @@ describe("ProposalView", () => {
     `);
   });
 
-  it("switches between after, before and together, and pans", async () => {
+  it("switches between together, before and after, and pans", async () => {
     const { view } = review(110);
-    await until(view.lastFrame, "After");
-
-    view.stdin.write("d");
     await until(view.lastFrame, "Before and after");
+
     view.stdin.write("d");
     await until(view.lastFrame, "Before ·");
     view.stdin.write("d");
-    const again = await until(view.lastFrame, "After ·");
+    await until(view.lastFrame, "After ·");
+    view.stdin.write("d");
+    const again = await until(view.lastFrame, "Before and after");
 
     expect(again).toContain("arch edit › keep the domain pure");
   });

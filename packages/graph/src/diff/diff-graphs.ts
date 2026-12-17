@@ -18,10 +18,11 @@ const NODE_FIELDS: readonly NodeField[] = ["path", "deps", "provides", "consumes
 
 const edgeKey = (edge: EdgeRef): string => `${edge.from}→${edge.to}`;
 
+/** The edges a change is read from: what the spec declares, and what breaks a rule, since a fix removes those. */
 const specEdges = (graph: ArchGraph): Map<string, GraphEdge> =>
   new Map(
     graph.edges
-      .filter((edge) => edge.declared || edge.contracts.length > 0)
+      .filter((edge) => edge.declared || edge.contracts.length > 0 || edge.violations.length > 0)
       .map((edge) => [edgeKey(edge), edge]),
   );
 

@@ -37,7 +37,7 @@ const CHROME_ROWS = 4;
 const clip = (text: string, width: number, rows: number): string =>
   text.length <= width * rows ? text : `${text.slice(0, width * rows - 1).trimEnd()}…`;
 
-export const PROPOSAL_START: DiffState = { mode: "after", x: 0, y: 0 };
+export const PROPOSAL_START: DiffState = { mode: "together", x: 0, y: 0 };
 
 export const ProposalView = ({
   views,
