@@ -116,7 +116,6 @@ describe("ProposalView", () => {
 
 
 
-
       a approve & apply · r refine · d after/before/together · ←↑↓→ pan · esc discard"
     `);
   });

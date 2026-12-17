@@ -1,6 +1,6 @@
 import { buildEditPrompt, checkFreshness, readFacts, readProjectSources } from "@arch/facts";
 import type { AskUserInput } from "@arch/mcp";
-import { buildGraph, diffViews } from "@arch/graph";
+import { diffViews } from "@arch/graph";
 import { checkRules } from "@arch/rules";
 import type { Migration, Patch, ProviderProfile, Spec } from "@arch/schema";
 import { findProjectRoot, projectPaths, writeSpecFile } from "@arch/spec";
@@ -17,6 +17,7 @@ import { confirmStart } from "@/app/runners/plan/confirm-start.ts";
 import { planMigration } from "@/app/runners/plan/run-plan.ts";
 import { withBusy } from "@/app/runners/home/with-busy.ts";
 import { roleProvider } from "@/app/runners/scan/role-provider.ts";
+import { specGraph } from "@/app/runners/view/load-diff.ts";
 import { mergeMigration } from "@/app/runners/migrate/merge-migration.ts";
 import type { ProposalShown } from "./launch-edit.tsx";
 import type { EditState } from "./edit-ports.ts";
@@ -34,15 +35,9 @@ const promptOf = (args: EditArgs): string => {
   });
 };
 
-const proposalViews = (state: EditState, after: Spec) => {
-  const result = state.facts
-    ? checkRules({ spec: after, facts: state.facts, unmapped: state.unmapped })
-    : undefined;
-  return diffViews(
-    buildGraph({ spec: state.spec, ...(state.result ? { result: state.result } : {}) }),
-    buildGraph({ spec: after, ...(result ? { result } : {}) }),
-  );
-};
+/** The architecture as intended, before and after: the graph of the spec, not of the code that has yet to follow it. */
+const proposalViews = (state: EditState, after: Spec) =>
+  diffViews(specGraph(state.spec), specGraph(after));
 
 const decide = async (
   ctx: CliContext,

@@ -24,7 +24,12 @@ type Props = {
 };
 
 const MAX_CHANGE_ROWS = 6;
+const MAX_RATIONALE_ROWS = 4;
+/** Title, "After" line and footer, and one row kept free so the last line never scrolls the screen. */
 const CHROME_ROWS = 4;
+
+const clip = (text: string, width: number, rows: number): string =>
+  text.length <= width * rows ? text : `${text.slice(0, width * rows - 1).trimEnd()}…`;
 
 export const PROPOSAL_START: DiffState = { mode: "after", x: 0, y: 0 };
 
@@ -37,10 +42,13 @@ export const ProposalView = ({ views, request, rationale, impact, onDecide }: Pr
   const cells = useMemo(() => paintLayout(side.layout, side.graph, side.styles), [side]);
   const shown = views.lines.slice(0, MAX_CHANGE_ROWS);
   const hidden = views.lines.length - shown.length;
+  const why = clip(rationale, Math.max(1, width), MAX_RATIONALE_ROWS);
+  const whyRows = Math.ceil(why.length / Math.max(1, width));
   const gridHeight = Math.max(
     1,
     height -
       CHROME_ROWS -
+      whyRows -
       Math.max(1, shown.length + (hidden > 0 ? 1 : 0)) -
       (mode === "feedback" ? 1 : 0),
   );
@@ -60,12 +68,12 @@ export const ProposalView = ({ views, request, rationale, impact, onDecide }: Pr
   });
 
   return (
-    <Box flexDirection="column" height={height}>
+    <Box flexDirection="column" height={height - 1}>
       <Text wrap="truncate">
         <Text bold>arch edit</Text>
         <Text color={theme.muted}>{` › ${request}`}</Text>
       </Text>
-      <Text wrap="truncate">{rationale}</Text>
+      <Text>{why}</Text>
       {shown.length === 0 && (
         <Text color={theme.muted}>No changes to modules, dependencies or flows.</Text>
       )}
