@@ -4,12 +4,12 @@ import { createSpecHandlers, createTaskHandlers, startSessionHost } from "@arch/
 import type { TaskRunRequest, TaskRunResult } from "@arch/migrate";
 import { runAgent } from "@arch/providers";
 import { checkRules } from "@arch/rules";
-import type { ArchConfig, AttemptRole, ProviderProfile, TaskReport } from "@arch/schema";
+import type { ArchConfig, AttemptRole, ProviderProfile, Spec, TaskReport } from "@arch/schema";
 import { sessionsPath } from "@arch/store";
 import { adapterFor } from "@/features/provider-setup/lib/adapter-for.ts";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
+import { reportActivity } from "@/app/runners/project/agent-activity.ts";
 import { createReadingHandlers } from "@/app/runners/project/reading-handlers.ts";
-import type { Spec } from "@arch/schema";
 
 export const TASK_TIMEOUT_MS = 30 * 60_000;
 
@@ -19,14 +19,6 @@ export type TaskAgentOptions = {
   unmapped: ArchConfig["unmapped"];
 };
 
-const activityOf = (event: { type: string; name?: string; text?: string }): string | undefined =>
-  event.type === "tool"
-    ? event.name?.replace(/^mcp__arch__/, "")
-    : event.type === "progress"
-      ? event.text?.split("\n")[0]
-      : undefined;
-
-/** Runs the migrate or fix role in the worktree with write access, and collects what it reports. */
 export const createTaskRunner =
   (ctx: CliContext, options: TaskAgentOptions) =>
   async (request: TaskRunRequest): Promise<TaskRunResult> => {
@@ -67,10 +59,7 @@ export const createTaskRunner =
           ...(profile.model ? { model: profile.model } : {}),
         },
         request.signal,
-        (event) => {
-          const activity = activityOf(event as { type: string; name?: string; text?: string });
-          if (activity) request.onActivity(activity);
-        },
+        reportActivity(request.onActivity),
       );
       const error = agent.rateLimited
         ? "rate limited"

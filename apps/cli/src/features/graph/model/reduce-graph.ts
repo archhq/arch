@@ -52,6 +52,8 @@ const REDUCERS: Partial<Record<GraphAction["type"], Reducer>> = {
       ? { ...state, cursor: Math.min(context.targets - 1, Math.max(0, state.cursor + action.by)) }
       : state,
   back: (state) => ({ ...state, mode: "map", query: "" }),
+  ask: (state, action) =>
+    action.type === "ask" ? { ...state, mode: "command", command: action.key, query: "" } : state,
   search: (state) => ({ ...state, mode: "search", query: "" }),
   type: (state, action) =>
     action.type === "type" ? { ...state, query: state.query + action.text } : state,

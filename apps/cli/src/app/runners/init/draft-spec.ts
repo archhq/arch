@@ -6,6 +6,8 @@ import { checkDraft } from "@arch/spec";
 import { sessionsPath } from "@arch/store";
 import { adapterFor } from "@/features/provider-setup/lib/adapter-for.ts";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
+import { interruptSignal } from "@/shared/lib/interrupt-signal.ts";
+import { reportActivity } from "@/app/runners/project/agent-activity.ts";
 import { CliError } from "@/shared/lib/errors.ts";
 import { plural } from "@/shared/lib/format.ts";
 
@@ -56,6 +58,7 @@ export const draftSpec = async (ctx: CliContext, request: DraftRequest): Promise
     handlers: createInitHandlers((input) => proposals.onPropose(input.spec)),
     dir: sessionsDir,
   });
+  const interrupt = interruptSignal(ctx);
   try {
     const outcome = await runAgent(
       adapterFor(ctx, request.profile),
@@ -74,7 +77,8 @@ export const draftSpec = async (ctx: CliContext, request: DraftRequest): Promise
         timeoutMs: DRAFT_TIMEOUT_MS,
         ...(request.profile.model ? { model: request.profile.model } : {}),
       },
-      new AbortController().signal,
+      interrupt.signal,
+      reportActivity(ctx.onActivity),
     );
     if (proposals.accepted) return proposals.accepted;
     const reasons = proposals.issues.length > 0 ? proposals.issues : outcome.errors;
@@ -88,6 +92,7 @@ export const draftSpec = async (ctx: CliContext, request: DraftRequest): Promise
       },
     );
   } finally {
+    interrupt.release();
     await host.close();
   }
 };

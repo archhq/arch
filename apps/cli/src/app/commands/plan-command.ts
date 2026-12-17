@@ -10,6 +10,11 @@ export const planCommand = (ctx: CliContext) =>
         "Turn the change in arch/spec.js (against HEAD) into a plan of tasks for arch migrate",
     },
     args: {
+      fix: {
+        type: "boolean",
+        description:
+          "Also plan the violations the code already has, not only what the spec change adds",
+      },
       print: {
         type: "boolean",
         description:
@@ -17,6 +22,9 @@ export const planCommand = (ctx: CliContext) =>
       },
     },
     run: async ({ args }) => {
-      process.exitCode = await runPlanCommand(ctx, args.print ? { print: true } : {});
+      process.exitCode = await runPlanCommand(ctx, {
+        ...(args.print ? { print: true } : {}),
+        ...(args.fix ? { fix: true } : {}),
+      });
     },
   });

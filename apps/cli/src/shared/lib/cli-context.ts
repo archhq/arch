@@ -15,4 +15,6 @@ export type CliContext = {
   mcpCommand: { command: string; args: string[] };
   version: string;
   now(): number;
+  onInterrupt?: (listener: () => void) => () => void;
+  onActivity?: (text: string) => void;
 };

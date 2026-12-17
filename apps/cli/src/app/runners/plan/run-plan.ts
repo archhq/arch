@@ -1,6 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
 import { checkFreshness, readFacts, readProjectSources } from "@arch/facts";
-import { PLAN_SYSTEM_PROMPT, buildPlanPrompt, diffToOperations, git } from "@arch/migrate";
+import {
+  PLAN_SYSTEM_PROMPT,
+  buildPlanPrompt,
+  diffToOperations,
+  git,
+  withExistingViolations,
+} from "@arch/migrate";
 import { checkRules, specImpact } from "@arch/rules";
 import type { ArchConfig, Migration, Patch, Spec } from "@arch/schema";
 import { type ProjectPaths, findProjectRoot, projectPaths, writeSpecFile } from "@arch/spec";
@@ -12,13 +18,14 @@ import { viewNotice } from "@/features/graph/lib/view-notice.ts";
 import { loadProjectConfig, loadProjectSpec } from "@/app/runners/project/load-project.ts";
 import { roleProvider } from "@/app/runners/scan/role-provider.ts";
 import { specAtRef } from "@/app/runners/view/spec-at-ref.ts";
+import { withBusy } from "@/app/runners/home/with-busy.ts";
 import { runPlanAgent } from "./plan-agent.ts";
 import { createPlanProposals } from "./plan-proposals.ts";
 import { openPlanRecord } from "./plan-record.ts";
 import { printTaskPrompts } from "./print-task-prompts.ts";
 import { latestPlanned } from "./stored-plan.ts";
 
-export type PlanArgs = { print?: boolean };
+export type PlanArgs = { print?: boolean; fix?: boolean };
 
 /** What the code has to move to: the spec before and after the change, and where the change came from. */
 export type PlanRequest = {
@@ -45,6 +52,11 @@ const requireFacts = (ctx: CliContext, paths: ProjectPaths, config: ArchConfig) 
   return facts.facts;
 };
 
+const nothingToMigrate = (existing: number): string =>
+  existing === 0
+    ? "Nothing to migrate: the code already matches the spec.\n"
+    : `Nothing to migrate: the change breaks no new rule. ${plural(existing, "violation")} were there before; plan them with arch plan --fix.\n`;
+
 const headSha = (root: string): string => {
   const head = git(root, ["rev-parse", "HEAD"]);
   if (!head.ok) {
@@ -65,7 +77,9 @@ export const planMigration = async (
 ): Promise<PlanOutcome> => {
   const facts = requireFacts(ctx, paths, config);
   const { before, after } = request;
-  const impact = specImpact({ before, after, facts, unmapped: config.unmapped });
+  const changed = specImpact({ before, after, facts, unmapped: config.unmapped });
+  const result = checkRules({ spec: after, facts, unmapped: config.unmapped });
+  const impact = args.fix ? withExistingViolations(changed, result.violations) : changed;
   const operations = diffToOperations({
     before,
     after,
@@ -74,7 +88,11 @@ export const planMigration = async (
     ...(request.patch ? { patch: request.patch } : {}),
   });
   if (operations.length === 0 && impact.violations.added.length === 0) {
-    ctx.out("Nothing to migrate: the code already matches the spec.\n");
+    ctx.out(
+      nothingToMigrate(
+        result.violations.filter((violation) => violation.severity === "error").length,
+      ),
+    );
     return { exitCode: EXIT.ok };
   }
   const prompt = buildPlanPrompt({ operations, impact });
@@ -91,16 +109,20 @@ export const planMigration = async (
   });
   const record = openPlanRecord(paths.root, ctx.now);
   try {
-    ctx.err(`Planning ${plural(operations.length, "operation")} with ${planner.name}…\n`);
     const runId = await record.run(planner);
-    const agent = await runPlanAgent(ctx, {
-      profile: planner,
-      root: paths.root,
-      specPath: paths.specPath,
-      prompt,
-      result: checkRules({ spec: after, facts, unmapped: config.unmapped }),
-      proposals,
-    });
+    const agent = await withBusy(
+      ctx,
+      `Planning ${plural(operations.length, "operation")} with ${planner.name}`,
+      (busy) =>
+        runPlanAgent(busy, {
+          profile: planner,
+          root: paths.root,
+          spec: after,
+          prompt,
+          result,
+          proposals,
+        }),
+    );
     const accepted = proposals.accepted();
     await record.finish(runId, agent, accepted !== undefined);
     if (!accepted) {
@@ -137,7 +159,7 @@ export const planMigration = async (
           const waits = task.dependsOn.length > 0 ? `  (after ${task.dependsOn.join(", ")})` : "";
           return `  ${task.id}  ${task.title}${waits}`;
         })
-        .join("\n")}\nRun arch migrate to start.\n`,
+        .join("\n")}\n`,
     );
     return { exitCode: EXIT.ok, migration };
   } finally {
@@ -156,12 +178,15 @@ export const runPlanCommand = async (ctx: CliContext, args: PlanArgs): Promise<n
   }
   const after = await loadProjectSpec(paths);
   const base = await specAtRef(paths.root, "HEAD");
-  if (!base.ok) {
+  if (!base.ok && !args.fix) {
     throw new CliError("arch: cannot compare arch/spec.js with HEAD", { hint: base.reason });
   }
-  if (isDeepStrictEqual(base.spec, after)) {
+  const before = base.ok ? base.spec : after;
+  if (!args.fix && isDeepStrictEqual(before, after)) {
     ctx.out("Nothing to migrate: arch/spec.js is the same as at HEAD.\n");
     return EXIT.ok;
   }
-  return (await planMigration(ctx, paths, config, { before: base.spec, after }, args)).exitCode;
+  const planned = await planMigration(ctx, paths, config, { before, after }, args);
+  if (planned.migration) ctx.out("Run arch migrate to start.\n");
+  return planned.exitCode;
 };

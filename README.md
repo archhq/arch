@@ -37,6 +37,13 @@ Uninstall with `npm uninstall --global --prefix "$HOME/.local" @arch/cli`.
 
 Run these inside a git repository; arch keeps its files in `arch/`.
 
+Just run `arch`. In a terminal it is one app: it sets up a provider on the first run, indexes the code and
+drafts `arch/spec.js` when there is none (you review the draft), keeps the index fresh, and then shows the
+graph with the violations. From the graph: `e` change the architecture with a prompt (review it, apply it or
+approve and migrate), `m` migrate the code to the spec in a branch of its own, `u` update the index, `w` open the
+graph in the browser, `p` providers, `f` flows, `r` rules, `enter` the evidence of a module, `?` every key.
+The commands below do the same one step at a time, and are what scripts and CI use.
+
 | Command                                                | What it does                                                                                                                | AI  |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | --- |
 | `arch init`                                            | scan the repository, draft `arch/spec.js`, review it, write it                                                              | yes |
@@ -46,7 +53,7 @@ Run these inside a git repository; arch keeps its files in `arch/`.
 | `arch view --diff [<ref>]`                             | what changed in arch/spec.js since a git revision (default HEAD): together, before, after                                   | no  |
 | `arch view --html [--diff <ref>]`                      | the same as one offline page on 127.0.0.1, with a spec diff to `<ref>`                                                      | no  |
 | `arch edit "<prompt>" [--yes [--migrate]]`             | the agent proposes a patch to the spec; review its impact and apply it, comments kept                                       | yes |
-| `arch plan [--print]`                                  | turn the spec change into a task plan the code can be migrated by; `--print` shows prompts                                  | yes |
+| `arch plan [--print] [--fix]`                          | turn the spec change into a task plan the code can be migrated by; `--fix` also plans the violations the code already has   | yes |
 | `arch migrate [--resume [<id>]]`                       | run the plan task by task in a worktree on its own branch; every task is checked and committed                              | yes |
 | `arch export mermaid\|d2 [--out <dir>] [--diff <ref>]` | write the module graph and the flows as diagrams (`arch/diagrams`)                                                          | no  |
 | `arch doctor`                                          | check Node, git, the `arch` command on PATH (macOS has its own `/usr/bin/arch`), providers, `.arch` ignored, spec and facts | no  |

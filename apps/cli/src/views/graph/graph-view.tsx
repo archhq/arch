@@ -25,16 +25,19 @@ import { Footer } from "@/shared/ui/footer.tsx";
 import { TextLines } from "@/shared/ui/text-lines.tsx";
 
 export type GraphScreen = "flows" | "rules";
+export type CommandCall = { key: string; text: string };
 
 type Props = {
   graph: ArchGraph;
   layout: GraphLayout;
   cells: Cell[][];
+  title?: string;
   notice?: string;
   keys?: GraphKeys;
   initial?: GraphState;
   onOpen: (target: EditorTarget, state: GraphState) => void;
   onScreen?: (screen: GraphScreen, state: GraphState) => void;
+  onCommand?: (command: CommandCall, state: GraphState) => void;
   onQuit: () => void;
 };
 
@@ -44,24 +47,26 @@ const MIN_PANEL_ROWS = 5;
 const PANEL_SHARE = 0.4;
 const NO_SCREENS: GraphKeys = { hasFlows: false, hasRules: false };
 
-const summaryOf = (graph: ArchGraph): string => {
+const summaryOf = (title: string, graph: ArchGraph): string => {
   const errors = graph.violations.filter((violation) => violation.severity === "error").length;
   const warnings = graph.violations.length - errors;
   const checked = graph.hasFacts
     ? ` · ${plural(errors, "error")} · ${plural(warnings, "warning")}`
     : "";
-  return `arch view · ${graph.name} · ${graph.nodes.length} modules${checked}`;
+  return `${title} · ${graph.name} · ${graph.nodes.length} modules${checked}`;
 };
 
 export const GraphView = ({
   graph,
   layout,
   cells,
+  title = "arch view",
   notice,
   keys = NO_SCREENS,
   initial,
   onOpen,
   onScreen,
+  onCommand,
   onQuit,
 }: Props) => {
   const { width, height } = useScreen();
@@ -76,7 +81,14 @@ export const GraphView = ({
     rows.length,
     Math.max(MIN_PANEL_ROWS, Math.floor((height - CHROME_ROWS) * PANEL_SHARE)),
   );
-  const mapHeight = Math.max(1, height - CHROME_ROWS - panelHeight - (notice ? 1 : 0));
+  const prompt =
+    state.mode === "command"
+      ? keys.commands?.find((command) => command.key === state.command)?.asks
+      : undefined;
+  const mapHeight = Math.max(
+    1,
+    height - CHROME_ROWS - panelHeight - (notice ? 1 : 0) - (prompt ? 1 : 0),
+  );
   const total = { width: layout.width, height: layout.height };
   const view = { width, height: mapHeight };
   const context: GraphContext = {
@@ -94,8 +106,14 @@ export const GraphView = ({
     quit: onQuit,
     flows: () => onScreen?.("flows", state),
     rules: () => onScreen?.("rules", state),
+    send: () => {
+      const text = state.query.trim();
+      if (state.command && text !== "")
+        onCommand?.({ key: state.command, text }, { ...state, mode: "map", query: "" });
+    },
   };
   const act = (action: GraphAction) => {
+    if (action.type === "command") return onCommand?.({ key: action.key, text: "" }, state);
     const effect = effects[action.type];
     if (effect) effect();
     else setState((current) => reduceGraph(current, action, context));
@@ -127,7 +145,7 @@ export const GraphView = ({
   return (
     <Box flexDirection="column" width={width} height={height}>
       <Text bold wrap="truncate">
-        {summaryOf(graph)}
+        {summaryOf(title, graph)}
       </Text>
       {notice && (
         <Text color={theme.warning} wrap="truncate">
@@ -143,6 +161,11 @@ export const GraphView = ({
       <Box height={panelHeight} flexDirection="column">
         <TextLines lines={panelLines(rows, panelHeight, focused)} />
       </Box>
+      {prompt && (
+        <Text wrap="truncate-start" color={theme.selected}>
+          {`${prompt}: ${state.query}▏`}
+        </Text>
+      )}
       <Footer text={footer} />
     </Box>
   );

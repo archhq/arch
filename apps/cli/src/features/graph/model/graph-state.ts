@@ -1,7 +1,7 @@
 import type { Heading } from "../lib/neighbor.ts";
 import type { Offset } from "../lib/viewport.ts";
 
-export type GraphMode = "map" | "evidence" | "search" | "help";
+export type GraphMode = "map" | "evidence" | "search" | "help" | "command";
 
 export type GraphState = {
   selected: string;
@@ -9,6 +9,7 @@ export type GraphState = {
   offset: Offset;
   cursor: number;
   query: string;
+  command?: string;
 };
 
 export type GraphAction =
@@ -24,6 +25,9 @@ export type GraphAction =
   | { type: "help" }
   | { type: "flows" }
   | { type: "rules" }
+  | { type: "command"; key: string }
+  | { type: "ask"; key: string }
+  | { type: "send" }
   | { type: "quit" }
   | { type: "none" };
 

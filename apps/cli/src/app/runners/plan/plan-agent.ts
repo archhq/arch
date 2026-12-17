@@ -1,11 +1,13 @@
-import { createPlanHandlers, createSpecHandlers, startSessionHost } from "@arch/mcp";
+import { createFixedSpecHandlers, createPlanHandlers, startSessionHost } from "@arch/mcp";
 import { PLAN_SYSTEM_PROMPT } from "@arch/migrate";
 import { type AgentOutcome, runAgent } from "@arch/providers";
-import type { ProviderProfile } from "@arch/schema";
+import type { ProviderProfile, Spec } from "@arch/schema";
 import type { RulesResult } from "@arch/rules";
 import { sessionsPath } from "@arch/store";
 import { adapterFor } from "@/features/provider-setup/lib/adapter-for.ts";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
+import { interruptSignal } from "@/shared/lib/interrupt-signal.ts";
+import { reportActivity } from "@/app/runners/project/agent-activity.ts";
 import { createReadingHandlers } from "@/app/runners/project/reading-handlers.ts";
 import type { PlanProposals } from "./plan-proposals.ts";
 
@@ -14,14 +16,12 @@ export const PLAN_TIMEOUT_MS = 15 * 60_000;
 export type PlanAgentRequest = {
   profile: ProviderProfile;
   root: string;
-  /** The spec file the agent reads: the spec the code has to match. */
-  specPath: string;
+  spec: Spec;
   prompt: string;
   result: RulesResult;
   proposals: PlanProposals;
 };
 
-/** Runs the plan role with read-only access to the spec, the facts and the rules, and a submit_plan tool. */
 export const runPlanAgent = async (
   ctx: CliContext,
   request: PlanAgentRequest,
@@ -29,12 +29,13 @@ export const runPlanAgent = async (
   const sessionsDir = sessionsPath(ctx.paths);
   const host = await startSessionHost({
     handlers: {
-      ...createSpecHandlers(request.specPath),
+      ...createFixedSpecHandlers(request.spec),
       ...createReadingHandlers(request.result),
       ...createPlanHandlers(request.proposals.submit),
     },
     dir: sessionsDir,
   });
+  const interrupt = interruptSignal(ctx);
   try {
     return await runAgent(
       adapterFor(ctx, request.profile),
@@ -53,9 +54,11 @@ export const runPlanAgent = async (
         timeoutMs: PLAN_TIMEOUT_MS,
         ...(request.profile.model ? { model: request.profile.model } : {}),
       },
-      new AbortController().signal,
+      interrupt.signal,
+      reportActivity(ctx.onActivity),
     );
   } finally {
+    interrupt.release();
     await host.close();
   }
 };

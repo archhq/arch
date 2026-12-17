@@ -13,7 +13,9 @@ import type { EditDecision } from "@/features/edit/model/edit-decision.ts";
 import { viewNotice } from "@/features/graph/lib/view-notice.ts";
 import { loadProjectConfig, loadProjectSpec } from "@/app/runners/project/load-project.ts";
 import { runMigrateCommand } from "@/app/runners/migrate/run-migrate.ts";
+import { confirmStart } from "@/app/runners/plan/confirm-start.ts";
 import { planMigration } from "@/app/runners/plan/run-plan.ts";
+import { withBusy } from "@/app/runners/home/with-busy.ts";
 import { roleProvider } from "@/app/runners/scan/role-provider.ts";
 import { specGraph } from "@/app/runners/view/load-diff.ts";
 import type { EditState } from "./edit-ports.ts";
@@ -77,12 +79,14 @@ const editState = async (ctx: CliContext) => {
 };
 
 const runAndRecord = async (
+  ctx: CliContext,
   record: EditRecord,
   profile: ProviderProfile,
-  run: () => Promise<PatchOutcome>,
+  run: (busy: CliContext) => Promise<PatchOutcome>,
+  title: string,
 ): Promise<PatchOutcome & { runId: string }> => {
   const runId = await record.run(profile);
-  const outcome = await run();
+  const outcome = await withBusy(ctx, title, run);
   await record.finish(runId, outcome.agent, outcome.accepted !== undefined);
   if (outcome.accepted) return { ...outcome, runId };
   throw new CliError(
@@ -112,8 +116,8 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
   const record = openEditRecord(paths.root, ctx.now);
   try {
     const ask = askUser(ctx);
-    const propose = (prompt: string) => () =>
-      proposePatch(ctx, {
+    const propose = (prompt: string) => (busy: CliContext) =>
+      proposePatch(busy, {
         profile: editor,
         root: paths.root,
         specPath: paths.specPath,
@@ -121,8 +125,13 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
         state,
         ask,
       });
-    ctx.err(`Editing the spec with ${editor.name}…\n`);
-    let outcome = await runAndRecord(record, editor, propose(buildEditPrompt(base)));
+    let outcome = await runAndRecord(
+      ctx,
+      record,
+      editor,
+      propose(buildEditPrompt(base)),
+      `Editing the spec with ${editor.name}`,
+    );
     for (;;) {
       const accepted = outcome.accepted!;
       const proposalId = await record.propose(
@@ -156,6 +165,7 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
         return EXIT.cancelled;
       }
       if (decision.kind === "migrate") {
+        if (ctx.interactive && !(await confirmStart(ctx, paths.root))) continue;
         await record.decide(proposalId, "approved");
         const planned = await planMigration(ctx, paths, config, {
           before: state.spec,
@@ -177,13 +187,18 @@ export const runEditCommand = async (ctx: CliContext, args: EditArgs): Promise<n
         return EXIT.ok;
       }
       await record.decide(proposalId, "superseded");
-      ctx.err(`Changing the patch with ${editor.name}…\n`);
       const prompt = buildEditPrompt({
         ...base,
         previous: patchText(accepted.patch),
         feedback: decision.feedback,
       });
-      outcome = await runAndRecord(record, editor, propose(prompt));
+      outcome = await runAndRecord(
+        ctx,
+        record,
+        editor,
+        propose(prompt),
+        `Changing the patch with ${editor.name}`,
+      );
     }
   } finally {
     record.close();

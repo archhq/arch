@@ -13,7 +13,20 @@ export type KeyInfo = {
   meta?: boolean;
 };
 
-export type GraphKeys = { hasFlows: boolean; hasRules: boolean };
+export type GraphCommand = {
+  key: string;
+  label: string;
+  help: string;
+  asks?: string;
+  isInFooter?: boolean;
+};
+
+export type GraphKeys = {
+  hasFlows: boolean;
+  hasRules: boolean;
+  commands?: readonly GraphCommand[];
+  quitLabel?: string;
+};
 
 const NONE: GraphAction = { type: "none" };
 
@@ -25,12 +38,22 @@ const arrowHeading = (key: KeyInfo, input: string): GraphAction | undefined => {
   return undefined;
 };
 
+const commandKeys = (keys: GraphKeys): Record<string, GraphAction> =>
+  Object.fromEntries(
+    (keys.commands ?? []).map((command) => [
+      command.key,
+      { type: command.asks === undefined ? "command" : "ask", key: command.key },
+    ]),
+  );
+
 const mapAction = (input: string, key: KeyInfo, keys: GraphKeys): GraphAction => {
-  if (key.escape) return { type: "quit" };
+  if (key.escape) return keys.commands ? NONE : { type: "quit" };
   if (key.return) return { type: "evidence" };
   const move = arrowHeading(key, input);
   if (move) return move;
+  if (key.ctrl || key.meta) return NONE;
   const letters: Record<string, GraphAction> = {
+    ...commandKeys(keys),
     "/": { type: "search" },
     "?": { type: "help" },
     q: { type: "quit" },
@@ -57,6 +80,9 @@ const searchAction = (input: string, key: KeyInfo): GraphAction => {
   return { type: "type", text: input };
 };
 
+const commandAction = (input: string, key: KeyInfo): GraphAction =>
+  key.return ? { type: "send" } : searchAction(input, key);
+
 const helpAction = (input: string, key: KeyInfo): GraphAction =>
   key.escape || key.return || input === "?" || input === "q" ? { type: "back" } : NONE;
 
@@ -65,24 +91,37 @@ const MODES: Record<GraphMode, (input: string, key: KeyInfo, keys: GraphKeys) =>
   evidence: evidenceAction,
   search: searchAction,
   help: helpAction,
+  command: commandAction,
 };
+
+export const isTyping = (mode: GraphMode): boolean => mode === "search" || mode === "command";
 
 export const graphAction = (
   mode: GraphMode,
   input: string,
   key: KeyInfo,
   keys: GraphKeys,
-): GraphAction => MODES[mode](mode === "search" ? input : input.toLowerCase(), key, keys);
+): GraphAction => MODES[mode](isTyping(mode) ? input : input.toLowerCase(), key, keys);
+
+const mapFooter = (keys: GraphKeys, screens: readonly string[]): string => {
+  const quit = `q ${keys.quitLabel ?? "quit"}`;
+  if (!keys.commands) {
+    return ["←↑↓→/hjkl move", "enter evidence", ...screens, "/ search", "? help", quit].join(" · ");
+  }
+  const shown = keys.commands
+    .filter((command) => command.isInFooter)
+    .map((command) => `${command.key} ${command.label}`);
+  return [...shown, ...screens, "? all keys", quit].join(" · ");
+};
 
 export const graphFooter = (mode: GraphMode, keys: GraphKeys): string => {
   const screens = [...(keys.hasFlows ? ["f flows"] : []), ...(keys.hasRules ? ["r rules"] : [])];
   const footers: Record<GraphMode, string> = {
-    map: ["←↑↓→/hjkl move", "enter evidence", ...screens, "/ search", "? help", "q quit"].join(
-      " · ",
-    ),
+    map: mapFooter(keys, screens),
     evidence: "↑↓/jk choose · enter open in $EDITOR · esc back · q quit",
     search: "type a module name · enter jump · esc cancel",
     help: "esc/? close",
+    command: "enter send · esc cancel",
   };
   return footers[mode];
 };
@@ -93,9 +132,10 @@ export const graphHelp = (keys: GraphKeys): string[] => [
   "  ↑↓ then enter   open the cited line in $VISUAL or $EDITOR",
   ...(keys.hasFlows ? ["f                 flows as sequence diagrams"] : []),
   ...(keys.hasRules ? ["r                 violations grouped by rule"] : []),
+  ...(keys.commands ?? []).map((command) => `${command.key.padEnd(18)}${command.help}`),
   "/                 search a module by name",
   "?                 this help",
-  "q or esc          quit",
+  keys.commands ? `q                 ${keys.quitLabel ?? "quit"}` : "q or esc          quit",
   "",
   "lines: blue contract · red dashed violation · gray dashed no edge yet · magenta not declared",
 ];

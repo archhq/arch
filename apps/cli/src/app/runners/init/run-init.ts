@@ -24,6 +24,7 @@ import { formatScanSummary } from "@/features/scan/lib/format-scan-summary.ts";
 import { loadProjectConfig } from "@/app/runners/project/load-project.ts";
 import { roleProvider } from "@/app/runners/scan/role-provider.ts";
 import { scanWithProgress } from "@/app/runners/scan/run-scan.ts";
+import { withBusy } from "@/app/runners/home/with-busy.ts";
 import { draftSpec } from "./draft-spec.ts";
 
 export type InitArgs = { yes?: boolean; force?: boolean };
@@ -86,13 +87,14 @@ export const runInitCommand = async (ctx: CliContext, args: InitArgs): Promise<n
   const facts = await scanForInit(ctx, paths, config);
   const files = Object.keys(facts.files);
   const base = { tree: summarizeTree(files), dependencies: summarizeFolderDependencies(facts) };
-  ctx.err(`Drafting the spec with ${editor.name}…\n`);
-  let spec = await draftSpec(ctx, {
-    profile: editor,
-    root: paths.root,
-    files,
-    prompt: buildInitPrompt(base),
-  });
+  let spec = await withBusy(ctx, `Drafting the spec with ${editor.name}`, (busy) =>
+    draftSpec(busy, {
+      profile: editor,
+      root: paths.root,
+      files,
+      prompt: buildInitPrompt(base),
+    }),
+  );
   for (;;) {
     const result = checkRules({ spec, facts, unmapped: config.unmapped });
     const decision = await decide(ctx, reviewRows(spec, result), args);
@@ -107,13 +109,14 @@ export const runInitCommand = async (ctx: CliContext, args: InitArgs): Promise<n
       return EXIT.cancelled;
     }
     if (decision.kind === "write") break;
-    ctx.err(`Refining the spec with ${editor.name}…\n`);
     const prompt = buildInitPrompt({
       ...base,
       draft: formatDataSource(spec),
       feedback: decision.feedback,
     });
-    spec = await draftSpec(ctx, { profile: editor, root: paths.root, files, prompt });
+    spec = await withBusy(ctx, `Refining the spec with ${editor.name}`, (busy) =>
+      draftSpec(busy, { profile: editor, root: paths.root, files, prompt }),
+    );
   }
   await writeProject(paths, spec);
   ctx.out(

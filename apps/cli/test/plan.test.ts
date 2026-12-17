@@ -168,3 +168,46 @@ describe("arch plan", () => {
     expect(readFileSync(join(repo.root, "arch", "spec.js"), "utf8")).toContain("engine");
   });
 });
+
+describe("arch plan --fix", () => {
+  const fixPlan = {
+    tasks: [
+      task("T1", {
+        title: "Poker stops using storage",
+        files: ["src/domain/poker/engine.ts"],
+        ruleIds: ["domain-pure", "layers", "via-contracts"],
+      }),
+    ],
+  };
+
+  it("plans the violations the code already has when the spec did not change", async () => {
+    repo = createPokerProject(withDeliberateViolation(discordPokerRepo));
+    writeTruthfulFacts(repo);
+    t = testContext({ cwd: repo.root });
+    fakeProvidersJson(t);
+    t.script({ runs: [planRun(fixPlan)] });
+
+    expect(await t.run("plan")).toBe(0);
+    expect(t.stdout()).toContain("Nothing to migrate: arch/spec.js is the same as at HEAD.");
+
+    expect(await t.run("plan", "--fix")).toBe(0);
+
+    expect(t.stdout()).toContain("✓ Planned 1 task on branch arch/migrate-");
+    expect(t.stdout()).toContain("Run arch migrate to start.");
+    const calls = t.fakes.flatMap((fake) => fake.calls).filter((call) => call.task.kind === "plan");
+    expect(calls[0]!.task.prompt).toContain("3 existing violations to fix");
+    expect((await latestMigration())?.tasks.map((entry) => entry.key)).toEqual(["T1"]);
+  });
+
+  it("says when there is nothing wrong either", async () => {
+    repo = createPokerProject(discordPokerRepo);
+    writeTruthfulFacts(repo);
+    t = testContext({ cwd: repo.root });
+    fakeProvidersJson(t);
+
+    expect(await t.run("plan", "--fix")).toBe(0);
+
+    expect(t.stdout()).toContain("Nothing to migrate: the code already matches the spec.");
+    expect(await latestMigration()).toBeUndefined();
+  });
+});

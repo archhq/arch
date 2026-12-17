@@ -9,6 +9,7 @@ import {
 import type { Facts } from "@arch/schema";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
 import { colors } from "@/shared/lib/colors.ts";
+import { interruptSignal } from "@/shared/lib/interrupt-signal.ts";
 import { EXIT } from "@/shared/lib/errors.ts";
 import { formatScanLine } from "@/features/scan/lib/format-scan-line.ts";
 import { formatScanSummary } from "@/features/scan/lib/format-scan-summary.ts";
@@ -35,13 +36,6 @@ const openProgress = async (ctx: CliContext, args: ScanArgs): Promise<ProgressSi
   return launchScanProgress();
 };
 
-const abortOnInterrupt = (): { signal: AbortSignal; release(): void } => {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  process.once("SIGINT", abort);
-  return { signal: controller.signal, release: () => process.off("SIGINT", abort) };
-};
-
 const previousFacts = (ctx: CliContext, project: Project): Facts | undefined => {
   const read = readFacts(project.paths.factsPath);
   if (read.kind === "ok") return read.facts;
@@ -58,7 +52,7 @@ export const scanWithProgress = async (
 ): Promise<ScanProjectResult> => {
   const profile = roleProvider(ctx, "scan", project.config);
   const progress = await openProgress(ctx, args);
-  const interrupt = abortOnInterrupt();
+  const interrupt = interruptSignal(ctx);
   try {
     return await scanProject({
       root: project.paths.root,

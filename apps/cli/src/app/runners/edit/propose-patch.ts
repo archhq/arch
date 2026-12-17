@@ -10,6 +10,8 @@ import type { ProviderProfile } from "@arch/schema";
 import { sessionsPath } from "@arch/store";
 import { adapterFor } from "@/features/provider-setup/lib/adapter-for.ts";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
+import { interruptSignal } from "@/shared/lib/interrupt-signal.ts";
+import { reportActivity } from "@/app/runners/project/agent-activity.ts";
 import { type AcceptedPatch, type EditState, createEditProposals } from "./edit-ports.ts";
 
 export const EDIT_TIMEOUT_MS = 15 * 60_000;
@@ -40,6 +42,7 @@ export const proposePatch = async (
     handlers: { ...createSpecHandlers(request.specPath), ...createEditHandlers(proposals.ports) },
     dir: sessionsDir,
   });
+  const interrupt = interruptSignal(ctx);
   try {
     const agent = await runAgent(
       adapterFor(ctx, request.profile),
@@ -58,7 +61,8 @@ export const proposePatch = async (
         timeoutMs: EDIT_TIMEOUT_MS,
         ...(request.profile.model ? { model: request.profile.model } : {}),
       },
-      new AbortController().signal,
+      interrupt.signal,
+      reportActivity(ctx.onActivity),
     );
     const accepted = proposals.accepted();
     return {
@@ -68,6 +72,7 @@ export const proposePatch = async (
       agent,
     };
   } finally {
+    interrupt.release();
     await host.close();
   }
 };

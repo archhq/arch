@@ -18,6 +18,7 @@ import type { ArchConfig, Migration, Spec } from "@arch/schema";
 import { findProjectRoot, loadSpec, projectPaths } from "@arch/spec";
 import { type SqliteStore, openStore, projectStatePath } from "@arch/store";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
+import { interruptSignal } from "@/shared/lib/interrupt-signal.ts";
 import { CliError, EXIT } from "@/shared/lib/errors.ts";
 import { formatEvent } from "@/features/migrate/lib/format-event.ts";
 import { loadProjectConfig } from "@/app/runners/project/load-project.ts";
@@ -51,13 +52,6 @@ const pickMigration = async (store: SqliteStore, args: MigrateArgs): Promise<Mig
         : "Run arch plan first, or arch migrate --resume to go on with one that stopped.",
     },
   );
-};
-
-const abortOnInterrupt = (): { signal: AbortSignal; abort(): void; release(): void } => {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  process.once("SIGINT", abort);
-  return { signal: controller.signal, abort, release: () => process.off("SIGINT", abort) };
 };
 
 type Screen = {
@@ -137,7 +131,7 @@ export const runMigrateCommand = async (ctx: CliContext, args: MigrateArgs): Pro
   const paths = projectPaths(findProjectRoot(ctx.cwd));
   const config = await loadProjectConfig(paths);
   const store = openStore(projectStatePath(paths.root));
-  const interrupt = abortOnInterrupt();
+  const interrupt = interruptSignal(ctx);
   let screen: Screen | undefined;
   try {
     const migration = await pickMigration(store, args);

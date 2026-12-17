@@ -180,3 +180,88 @@ describe("GraphView", () => {
     expect(found).toContain("  ← poker  breaks domain-pure");
   });
 });
+
+describe("GraphView with commands", () => {
+  const commands = [
+    { key: "e", label: "edit", help: "change it", asks: "what should change", isInFooter: true },
+    { key: "u", label: "scan", help: "update the index", isInFooter: true },
+  ];
+
+  const mountWithCommands = (columns = 100) => {
+    const calls: { key: string; text: string }[] = [];
+    let quit = false;
+    const view = renderAt(
+      <GraphView
+        {...pokerView()}
+        title="arch"
+        keys={{ hasFlows: true, hasRules: true, commands, quitLabel: "quit" }}
+        onCommand={(call) => calls.push(call)}
+        onOpen={() => {}}
+        onQuit={() => {
+          quit = true;
+        }}
+      />,
+      columns,
+      30,
+    );
+    mounted.push(view.unmount);
+    return { view, calls, hasQuit: () => quit };
+  };
+
+  it("lists the commands in the footer and runs one that needs no input", async () => {
+    const { view, calls } = mountWithCommands();
+    const frame = await until(view.lastFrame, "? all keys");
+
+    expect(frame).toContain("e edit · u scan · f flows · r rules · ? all keys · q quit");
+    expect(frame).toContain("arch · discord-poker");
+
+    view.stdin.write("U");
+    await until(() => (calls.length > 0 ? "called" : ""), "called");
+
+    expect(calls).toEqual([{ key: "u", text: "" }]);
+  });
+
+  it("asks for the text of a command, edits it and sends it with enter", async () => {
+    const { view, calls } = mountWithCommands();
+    await until(view.lastFrame, "? all keys");
+
+    view.stdin.write("e");
+    await until(view.lastFrame, "what should change: ");
+    view.stdin.write("move storage");
+    await until(view.lastFrame, "what should change: move storage▏");
+    view.stdin.write("\u007f");
+    await until(view.lastFrame, "move storag▏");
+    view.stdin.write("e");
+    await until(view.lastFrame, "move storage▏");
+    view.stdin.write("\r");
+    await until(() => (calls.length > 0 ? "called" : ""), "called");
+
+    expect(calls).toEqual([{ key: "e", text: "move storage" }]);
+  });
+
+  it("goes back from the prompt with esc, and does not quit on esc in the map", async () => {
+    const { view, calls, hasQuit } = mountWithCommands();
+    await until(view.lastFrame, "? all keys");
+
+    view.stdin.write("e");
+    await until(view.lastFrame, "what should change: ");
+    view.stdin.write("\u001b");
+    await until(view.lastFrame, "? all keys");
+    view.stdin.write("\u001b");
+    view.stdin.write("j");
+
+    expect(calls).toEqual([]);
+    expect(hasQuit()).toBe(false);
+  });
+
+  it("explains the commands in the help", async () => {
+    const { view } = mountWithCommands();
+    await until(view.lastFrame, "? all keys");
+
+    view.stdin.write("?");
+    const help = await until(view.lastFrame, "update the index");
+
+    expect(help).toContain("e                 change it");
+    expect(help).toContain("q                 quit");
+  });
+});

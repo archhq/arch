@@ -14,6 +14,7 @@ import { scanCommand } from "@/app/commands/scan-command.ts";
 import { viewCommand } from "@/app/commands/view-command.ts";
 import type { CliContext } from "@/shared/lib/cli-context.ts";
 import { CliError, EXIT } from "@/shared/lib/errors.ts";
+import { runHome } from "@/app/runners/home/run-home.ts";
 import { PromptCancelled } from "@/shared/lib/prompter.ts";
 import { colors } from "@/shared/lib/colors.ts";
 
@@ -41,7 +42,7 @@ export function createMain(ctx: CliContext): CommandDef {
 export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
   const main = createMain(ctx);
   const c = colors(ctx.color);
-  if (argv.length === 0 || argv[0] === "--help" || argv[0] === "-h") {
+  if ((argv.length === 0 && !ctx.interactive) || argv[0] === "--help" || argv[0] === "-h") {
     ctx.out(`${await renderUsage(main)}\n`);
     return EXIT.ok;
   }
@@ -66,6 +67,7 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
   const previous = process.exitCode;
   process.exitCode = undefined;
   try {
+    if (argv.length === 0) return await runHome(ctx);
     await runCommand(main, { rawArgs: withOptionalValues(argv) });
     return typeof process.exitCode === "number" ? process.exitCode : EXIT.ok;
   } catch (err) {

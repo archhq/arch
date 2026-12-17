@@ -40,7 +40,7 @@ A view is a terminal screen (or one of its overlays) that composes features and 
   that a screen renders is also a view file (`help-overlay-view.tsx`).
 - A view owns layout and rendering. Key handling goes in `features/<slice>/hooks/use-<name>-keys.ts`, state and
   mode types in `features/<slice>/model`, derived data in `features/<slice>/lib`. It holds no domain rules.
-- Areas: `graph`, `flows`, `rules`, `migrate`. A view may import another view (`migrate` shows the `graph`
+- Areas: `graph`, `flows`, `rules`, `migrate`, `busy`. A view may import another view (`migrate` shows the `graph`
   view); keep that rare. A view never imports from `app`.
 - A file over ~250 lines is split: keys into the feature's hooks, prompts and overlays into their own view files.
 
@@ -55,7 +55,7 @@ A feature is a domain slice: `features/<domain>/`. Segments:
 - A feature **never imports another feature**. When two slices must work together a view composes them; a type
   both need moves to `@arch/schema` or `shared`.
 
-Slices today: `provider-setup`, `scan`, `check`, `init`, `graph`, `flows`, `rules`, `html-view`, `edit`, `diff`, `migrate`. New slices are added with the screens that need them.
+Slices today: `provider-setup`, `scan`, `check`, `init`, `graph`, `flows`, `rules`, `html-view`, `edit`, `diff`, `migrate`, `home`. New slices are added with the screens that need them.
 
 ## shared
 

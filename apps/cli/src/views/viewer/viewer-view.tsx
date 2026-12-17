@@ -5,7 +5,8 @@ import type { GraphState } from "@/features/graph/model/graph-state.ts";
 import type { RulesState } from "@/features/rules/model/rules-state.ts";
 import type { EditorTarget } from "@/shared/lib/open-editor.ts";
 import { FlowsView } from "@/views/flows/flows-view.tsx";
-import { GraphView } from "@/views/graph/graph-view.tsx";
+import type { GraphCommand } from "@/features/graph/lib/graph-keymap.ts";
+import { type CommandCall, GraphView } from "@/views/graph/graph-view.tsx";
 import { RulesView } from "@/views/rules/rules-view.tsx";
 
 export type ViewerScreen = "graph" | "flows" | "rules";
@@ -21,7 +22,10 @@ type Props = {
   layout: GraphLayout;
   cells: Cell[][];
   specSource: string;
+  title?: string;
   notice?: string;
+  commands?: readonly GraphCommand[];
+  onCommand?: (command: CommandCall, state: ViewerState) => void;
   initial: ViewerState;
   onOpen: (target: EditorTarget, state: ViewerState) => void;
   onQuit: () => void;
@@ -32,7 +36,10 @@ export const ViewerView = ({
   layout,
   cells,
   specSource,
+  title,
   notice,
+  commands,
+  onCommand,
   initial,
   onOpen,
   onQuit,
@@ -74,10 +81,12 @@ export const ViewerView = ({
       graph={graph}
       layout={layout}
       cells={cells}
-      keys={{ hasFlows, hasRules: true }}
+      keys={{ hasFlows, hasRules: true, ...(commands ? { commands } : {}) }}
+      {...(title ? { title } : {})}
       {...(notice ? { notice } : {})}
       {...(state.graph ? { initial: state.graph } : {})}
       onOpen={(target, current) => onOpen(target, { ...state, graph: current })}
+      onCommand={(command, current) => onCommand?.(command, { ...state, graph: current })}
       onScreen={(screen, current) => show(screen, { graph: current })}
       onQuit={onQuit}
     />
