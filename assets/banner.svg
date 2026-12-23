@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="600" viewBox="0 0 1280 600" role="img" aria-labelledby="t d">
+  <title id="t">arch: architecture as data for your codebase</title>
+  <desc id="d">The arch proposal screen in a terminal: a module graph in layers with one dependency removed and one added, and the plan of tasks, next to the arch name and tagline.</desc>
+  <defs>
+    <radialGradient id="glow" cx="0.8" cy="0.4" r="0.55">
+      <stop offset="0" stop-color="#67e8f9" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#67e8f9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.1" cy="0.9" r="0.5">
+      <stop offset="0" stop-color="#a5b4fc" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#a5b4fc" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="600" fill="#0a0b0f"/>
+  <rect width="1280" height="600" fill="url(#glow)"/>
+  <rect width="1280" height="600" fill="url(#glow2)"/>
+
+  <g font-family="ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace">
+
+    <!-- left: pitch -->
+    <text x="72" y="140" font-size="17" fill="#9ca3af">~/shop <tspan fill="#67e8f9" font-weight="700">$</tspan> <tspan fill="#e5e7eb">arch</tspan></text>
+
+    <text x="68" y="278" font-size="120" font-weight="800" fill="#67e8f9" letter-spacing="-4">arch</text>
+    <rect x="372" y="204" width="42" height="76" fill="#a5b4fc"/>
+
+    <text x="72" y="340" font-size="27" font-weight="700" fill="#e5e7eb">See your architecture.</text>
+    <text x="72" y="376" font-size="27" font-weight="700" fill="#e5e7eb">Change it with a prompt.</text>
+
+    <text x="72" y="424" font-size="17" fill="#9ca3af">Your agent proposes and migrates.</text>
+    <text x="72" y="450" font-size="17" fill="#9ca3af">Plain code checks the rules.</text>
+
+    <text x="72" y="500" font-size="15"><tspan fill="#9ca3af" opacity="0.6">[agents: </tspan><tspan fill="#a5b4fc">claude · codex</tspan><tspan fill="#9ca3af" opacity="0.6">] [rules: </tspan><tspan fill="#86efac">no AI</tspan><tspan fill="#9ca3af" opacity="0.6">]</tspan></text>
+    <text x="72" y="526" font-size="15"><tspan fill="#9ca3af" opacity="0.6">[facts: </tspan><tspan fill="#67e8f9">file:line</tspan><tspan fill="#9ca3af" opacity="0.6">] [changes: </tspan><tspan fill="#fb923c">own branch</tspan><tspan fill="#9ca3af" opacity="0.6">]</tspan></text>
+
+    <!-- right: terminal window -->
+    <g filter="url(#shadow)">
+      <rect x="610" y="36" width="630" height="522" rx="12" fill="#0f1015" stroke="#2a2d3a"/>
+      <path d="M610 48a12 12 0 0 1 12-12h606a12 12 0 0 1 12 12v28H610z" fill="#171920"/>
+    </g>
+    <circle cx="634" cy="56" r="6" fill="#f87171"/>
+    <circle cx="656" cy="56" r="6" fill="#fde047"/>
+    <circle cx="678" cy="56" r="6" fill="#86efac"/>
+    <text x="925" y="61" text-anchor="middle" font-size="13" fill="#9ca3af" opacity="0.8">arch · shop</text>
+
+    <g font-size="15">
+      <text x="636" y="108"><tspan fill="#e5e7eb" font-weight="700">arch edit</tspan><tspan fill="#9ca3af"> › orders must not send email itself</tspan></text>
+      <text x="636" y="136" fill="#67e8f9">dependency email → orders added</text>
+      <text x="636" y="158" fill="#67e8f9">dependency orders → email removed</text>
+      <text x="636" y="186" fill="#67e8f9">Plan · 2 tasks, run in a branch of their own</text>
+      <text x="636" y="208" fill="#e5e7eb" xml:space="preserve">  T1  Add the Notifier port to orders</text>
+      <text x="636" y="230" fill="#e5e7eb" xml:space="preserve">  T2  Implement it in email  (after T1)</text>
+    </g>
+
+    <!-- layer rules with the name at the right, like the app -->
+    <g stroke="#9ca3af" stroke-opacity="0.35">
+      <path d="M636 260H1158"/>
+      <path d="M636 344H1104"/>
+      <path d="M636 428H1149"/>
+    </g>
+    <g font-size="14" font-weight="700" fill="#9ca3af" fill-opacity="0.75" text-anchor="end">
+      <text x="1214" y="265">infra</text>
+      <text x="1214" y="349">application</text>
+      <text x="1214" y="433">domain</text>
+    </g>
+
+    <!-- dependencies that stay -->
+    <g fill="none" stroke="#6b7280" stroke-width="1.5">
+      <path d="M700 312V412H800V436"/>
+      <path d="M845 396V436"/>
+    </g>
+    <g fill="#6b7280">
+      <path d="M794 435h12l-6 9z"/>
+      <path d="M839 435h12l-6 9z"/>
+    </g>
+
+    <!-- removed: domain to infra -->
+    <path d="M890 446V412H984V324" fill="none" stroke="#f87171" stroke-width="2" stroke-dasharray="6 5"/>
+    <path d="M978 325h12l-6-9z" fill="#f87171"/>
+    <!-- added: infra to domain -->
+    <path d="M1030 312V463H934" fill="none" stroke="#86efac" stroke-width="2"/>
+    <path d="M935 457v12l-9-6z" fill="#86efac"/>
+
+    <g font-size="15" text-anchor="middle">
+      <g fill="#0f1015" stroke="#6b7280" stroke-width="1.5">
+        <rect x="648" y="278" width="104" height="34"/>
+        <rect x="786" y="362" width="118" height="34"/>
+      </g>
+      <g fill="#0f1015" stroke="#67e8f9" stroke-width="1.5">
+        <rect x="956" y="278" width="102" height="34"/>
+        <rect x="766" y="446" width="158" height="34"/>
+      </g>
+      <text x="700" y="300" fill="#9ca3af">storage</text>
+      <text x="845" y="384" fill="#9ca3af">checkout</text>
+      <text x="1007" y="300" fill="#67e8f9">email</text>
+      <text x="845" y="468" fill="#67e8f9">orders</text>
+    </g>
+
+    <!-- footer like the app -->
+    <line x1="624" y1="502" x2="1226" y2="502" stroke="#9ca3af" stroke-opacity="0.35"/>
+    <text x="636" y="533" font-size="15"><tspan fill="#e5e7eb" font-weight="700">a</tspan><tspan fill="#9ca3af"> approve &amp; apply</tspan><tspan fill="#9ca3af" opacity="0.5"> · </tspan><tspan fill="#e5e7eb" font-weight="700">r</tspan><tspan fill="#9ca3af"> refine</tspan><tspan fill="#9ca3af" opacity="0.5"> · </tspan><tspan fill="#e5e7eb" font-weight="700">d</tspan><tspan fill="#9ca3af"> before/after</tspan><tspan fill="#9ca3af" opacity="0.5"> · </tspan><tspan fill="#e5e7eb" font-weight="700">esc</tspan><tspan fill="#9ca3af"> discard</tspan></text>
+  </g>
+</svg>
