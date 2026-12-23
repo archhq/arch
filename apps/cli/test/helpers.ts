@@ -38,7 +38,9 @@ export function testContext(
   const dir = mkdtempSync(join(tmpdir(), "arch-cli-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
-  if (process.platform !== "win32") {
+  if (process.platform === "win32") {
+    writeFileSync(join(bin, "test-agent.cmd"), "@echo test-agent 1.2.3\r\n");
+  } else {
     writeFileSync(join(bin, "test-agent"), "#!/bin/sh\necho 'test-agent 1.2.3'\n");
     chmodSync(join(bin, "test-agent"), 0o755);
   }

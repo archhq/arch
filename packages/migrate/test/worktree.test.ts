@@ -17,6 +17,9 @@ afterEach(() => repo?.cleanup());
 
 const env = gitTestEnv();
 
+/** Two commands, so every shell has to start node as a child instead of turning into it. */
+const HANGS = 'node -e "setTimeout(()=>{},60000)" && echo done';
+
 const setUp = () => {
   repo = createFixtureRepo({
     ".gitignore": ".arch\n",
@@ -165,7 +168,7 @@ describe("runShellCommand", () => {
   });
 
   it("stops a command that runs too long", async () => {
-    const result = await runShellCommand('node -e "setTimeout(()=>{},60000)"', {
+    const result = await runShellCommand(HANGS, {
       cwd: process.cwd(),
       timeoutMs: 200,
     });
@@ -176,7 +179,7 @@ describe("runShellCommand", () => {
 
   it("stops a command when aborted", async () => {
     const controller = new AbortController();
-    const running = runShellCommand('node -e "setTimeout(()=>{},60000)"', {
+    const running = runShellCommand(HANGS, {
       cwd: process.cwd(),
       timeoutMs: 60_000,
       signal: controller.signal,
@@ -184,6 +187,16 @@ describe("runShellCommand", () => {
     setTimeout(() => controller.abort(), 100);
 
     expect((await running).exitCode).not.toBe(0);
+  });
+
+  it("does not let a command run on when it was aborted before it started", async () => {
+    const result = await runShellCommand(HANGS, {
+      cwd: process.cwd(),
+      timeoutMs: 60_000,
+      signal: AbortSignal.abort(),
+    });
+
+    expect(result.exitCode).not.toBe(0);
   });
 
   it("reports a command that cannot start", async () => {

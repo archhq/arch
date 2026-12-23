@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 
 export type CommandResult = {
   /** null when the command was stopped before it exited. */
@@ -16,27 +16,56 @@ export type RunCommand = (command: string, options: CommandOptions) => Promise<C
 const MAX_OUTPUT_CHARS = 1_000_000;
 const KILL_GRACE_MS = 2000;
 
+const IS_WINDOWS = process.platform === "win32";
+
+/** Stops the shell and everything it started: stopping the shell alone leaves the real command running. */
+const killTree = (child: ChildProcess, signal: "SIGTERM" | "SIGKILL"): void => {
+  if (child.pid === undefined) return;
+  if (IS_WINDOWS) {
+    spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+      stdio: "ignore",
+      windowsHide: true,
+    }).on("error", () => child.kill());
+    return;
+  }
+  try {
+    process.kill(-child.pid, signal);
+  } catch {
+    // the whole group has already exited
+  }
+};
+
 export const runShellCommand: RunCommand = (command, { cwd, timeoutMs, signal }) =>
   new Promise((resolve) => {
-    const child = spawn(command, { cwd, shell: true, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(command, {
+      cwd,
+      shell: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      // a process group of its own, so that killTree can reach all of it
+      detached: !IS_WINDOWS,
+      windowsHide: true,
+    });
     let output = "";
     let timedOut = false;
+    let forceKill: NodeJS.Timeout | undefined;
     const collect = (chunk: Buffer) => {
       output = (output + chunk.toString("utf8")).slice(-MAX_OUTPUT_CHARS);
     };
     child.stdout.on("data", collect);
     child.stderr.on("data", collect);
     const stop = () => {
-      child.kill("SIGTERM");
-      setTimeout(() => child.kill("SIGKILL"), KILL_GRACE_MS).unref();
+      killTree(child, "SIGTERM");
+      forceKill ??= setTimeout(() => killTree(child, "SIGKILL"), KILL_GRACE_MS);
     };
     const timer = setTimeout(() => {
       timedOut = true;
       stop();
     }, timeoutMs);
-    signal?.addEventListener("abort", stop, { once: true });
+    if (signal?.aborted) stop();
+    else signal?.addEventListener("abort", stop, { once: true });
     const finish = (exitCode: number | null) => {
       clearTimeout(timer);
+      clearTimeout(forceKill);
       signal?.removeEventListener("abort", stop);
       resolve({ exitCode, output, timedOut });
     };

@@ -1,5 +1,5 @@
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { type FixtureRepo, discordPokerRepo } from "@arch/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -95,7 +95,7 @@ describe("arch doctor", () => {
     mkdirSync(bin);
     writeFileSync(join(bin, "arch"), "#!/bin/sh\n");
     chmodSync(join(bin, "arch"), 0o755);
-    t.ctx.env.PATH = `${t.ctx.env.PATH}:${bin}:/usr/bin:/bin`;
+    t.ctx.env.PATH = [t.ctx.env.PATH, bin, process.env.PATH].join(delimiter);
 
     const exit = await t.run("doctor");
 
@@ -110,7 +110,7 @@ describe("arch doctor", () => {
     repo = createPokerProject(discordPokerRepo);
     repo.write({ "arch/spec.js": "export default {" });
     t = testContext({ cwd: repo.root });
-    t.ctx.env.PATH = `${t.ctx.env.PATH}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin`;
+    t.ctx.env.PATH = [t.ctx.env.PATH, process.env.PATH].join(delimiter);
 
     const exit = await t.run("doctor");
 
